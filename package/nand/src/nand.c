@@ -106,7 +106,11 @@ int nand_info(const char *nand) {
 		return 1;
 	}
 
-	if (nandinfo.type == MTD_NANDFLASH) {
+#ifndef MTD_MLCNANDFLASH
+#define MTD_MLCNANDFLASH 8
+#endif
+	if (nandinfo.type == MTD_NANDFLASH ||
+	    nandinfo.type == MTD_MLCNANDFLASH) {
 		fprintf(stdout, "MTD devise is NAND\n");
 	} else {
 		fprintf(stdout, "MTD devise is NOT NAND\n");
@@ -138,8 +142,10 @@ int nand_erase(const char *nand) {
 
 	mtd_info_t meminfo;
 	struct nand_oobinfo oobinfo;
-	int fd, clmpos, clmlen;
+	int fd, clmpos, clmlen, ret;
+	bool cleanmarker = true;
 	erase_info_t erase;
+	loff_t offs;
 
 	clmpos = 0;
 	clmlen = 8;
@@ -156,36 +162,44 @@ int nand_erase(const char *nand) {
 		return 1;
 	}
 
+	/*
+	 * JFFS2 cleanmarkers are optional. MEMGETOOBSEL only describes
+	 * up to 32 ECC bytes, so it fails on large-page NAND with strong
+	 * ECC (e.g. 4 KiB pages with 72 RS ECC bytes on the Ben NanoNote);
+	 * just erase in that case. Writing the OOB separately would also
+	 * be a second program operation, which MLC NAND does not allow.
+	 */
+	if (ioctl(fd, MEMGETOOBSEL, &oobinfo) != 0 ||
+	    oobinfo.useecc != MTD_NANDECC_AUTOPLACE ||
+	    !oobinfo.oobfree[0][1]) {
+		cleanmarker = false;
+	} else {
+		clmpos = oobinfo.oobfree[0][0];
+		clmlen = oobinfo.oobfree[0][1];
+		if (clmlen > 8)
+			clmlen = 8;
+	}
+
 	erase.length = meminfo.erasesize;
 
 	for (erase.start = 0; erase.start < meminfo.size; erase.start += meminfo.erasesize) {
+		offs = erase.start;
+		ret = ioctl(fd, MEMGETBADBLOCK, &offs);
+		if (ret > 0) {
+			fprintf(stderr, "\nnand: %s: skipping bad block at 0x%x\n",
+				nand, erase.start);
+			continue;
+		}
+
 		if (ioctl(fd, MEMERASE, &erase) != 0) {
 			fprintf(stderr, "\nnand: %s: MTD Erase failure: %s\n", nand, strerror(errno));
 			continue;
 		}
 
+		if (!cleanmarker)
+			continue;
+
 		struct mtd_oob_buf oob;
-
-		if (ioctl(fd, MEMGETOOBSEL, &oobinfo) != 0) {
-			fprintf(stderr, "Unable to get NAND oobinfo\n");
-			return 1;
-		}
-
-		if (oobinfo.useecc != MTD_NANDECC_AUTOPLACE) {
-			fprintf(stderr, "NAND device/driver does not support autoplacement of OOB\n");
-			return 1;
-		}
-
-		if (!oobinfo.oobfree[0][1]) {
-			fprintf(stderr, "Autoplacement selected and no empty space in oob\n");
-			return 1;
-		}
-		clmpos = oobinfo.oobfree[0][0];
-		clmlen = oobinfo.oobfree[0][1];
-		if (clmlen > 8)
-			clmlen = 8;
-
-		//fprintf(stdout, "Using clmlen: %d clmpos: %d\n", clmlen, clmpos); 
 
 		oob.ptr = oobbuf;
 		oob.start = erase.start + clmpos;
@@ -195,6 +209,7 @@ int nand_erase(const char *nand) {
 			continue;
 		}
 	}
+	close(fd);
 	return 0;
 }
 
