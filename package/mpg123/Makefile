@@ -5,7 +5,7 @@ include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		mpg123
 PKG_VERSION:=		1.33.7
-PKG_RELEASE:=		1
+PKG_RELEASE:=		2
 PKG_HASH:=		31d0e35a4ca567ec9b5ebda6c3062bb4435d6d3eacd6ef0d95cadd7854dc03ee
 PKG_DESCR:=		mp3 console player
 PKG_SECTION:=		mm/audio
@@ -32,6 +32,14 @@ CONFIGURE_ARGS+=	--with-cpu=neon
 endif
 ifeq ($(ADK_TARGET_ARCH_AARCH64),y)
 CONFIGURE_ARGS+=	--with-cpu=aarch64
+endif
+# no FPU: use the fixed point (integer) decoder instead of soft-float
+ifeq ($(ADK_TARGET_SOFT_FLOAT),y)
+ifeq ($(ADK_TARGET_ARCH_ARM),y)
+CONFIGURE_ARGS+=	--with-cpu=arm_nofpu
+else
+CONFIGURE_ARGS+=	--with-cpu=generic_nofpu
+endif
 endif
 
 CONFIGURE_ARGS+=	--with-default-audio=alsa --disable-shared
