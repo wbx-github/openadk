@@ -5,7 +5,7 @@ include ${ADK_TOPDIR}/rules.mk
 
 PKG_NAME:=		alsa-lib
 PKG_VERSION:=		1.2.16.1
-PKG_RELEASE:=		1
+PKG_RELEASE:=		2
 PKG_HASH:=		f740db7f488255944ffd4428416ee3390a96742856916433df468c281436480e
 PKG_DESCR:=		sound library
 PKG_SECTION:=		libs/audio
@@ -36,8 +36,13 @@ alsa-lib-install:
 		${IDIR_ALSA_LIB}/usr/share/alsa
 	$(CP) ./files/imx-{hdmi-soc,spdif}.conf \
 		${IDIR_ALSA_LIB}/usr/share/alsa/cards
+ifeq ($(ADK_TARGET_SYSTEM_QI_NANONOTE),y)
+	$(CP) ./files/asound.conf.qi-nanonote \
+		${IDIR_ALSA_LIB}/etc/asound.conf
+else
 	$(CP) ./files/asound.conf \
 		${IDIR_ALSA_LIB}/etc
+endif
 
 include ${ADK_TOPDIR}/mk/host-bottom.mk
 include ${ADK_TOPDIR}/mk/pkg-bottom.mk
