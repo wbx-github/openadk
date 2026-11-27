@@ -1,0 +1,21 @@
+--- a/arch/mips/boot/dts/ingenic/qi_lb60.dts
++++ b/arch/mips/boot/dts/ingenic/qi_lb60.dts
+@@ -293,7 +293,17 @@
+ 
+ 				partition@800000 {
+ 					label = "rootfs";
+-					reg = <0x800000 0x0>;
++					reg = <0x800000 0x7e800000>;
++				};
++
++				/*
++				 * cfgfs; the last 4 blocks (2 MiB) of the NAND
++				 * stay outside any partition, they hold the
++				 * on-flash bad block table (nand-on-flash-bbt).
++				 */
++				partition@7f000000 {
++					label = "cfgfs";
++					reg = <0x7f000000 0xe00000>;
+ 				};
+ 			};
+ 		};

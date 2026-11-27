@@ -121,6 +121,18 @@ config ADK_LINUX_KERNEL_SND_SOC_ES8316
 config ADK_LINUX_KERNEL_SND_AUDIO_GRAPH_CARD
 	tristate
 
+config ADK_LINUX_KERNEL_SND_JZ4740_SOC_I2S
+	tristate
+
+config ADK_LINUX_KERNEL_SND_SOC_JZ4740_CODEC
+	tristate
+
+config ADK_LINUX_KERNEL_SND_SIMPLE_CARD
+	tristate
+
+config ADK_LINUX_KERNEL_SND_SOC_SIMPLE_AMPLIFIER
+	tristate
+
 config ADK_LINUX_KERNEL_SND
 	tristate
 	select ADK_LINUX_KERNEL_SOUND
@@ -202,6 +214,22 @@ config ADK_LINUX_KERNEL_SND_HDSP
 	depends on ADK_TARGET_WITH_PCI || ADK_TARGET_GENERIC
 	help
 	  ALSA driver for RME HDSP cards.
+
+config ADK_LINUX_KERNEL_SND_SOC_QI_LB60
+	tristate "Ben NanoNote onboard sound (JZ4740)"
+	select ADK_LINUX_KERNEL_SND
+	select ADK_LINUX_KERNEL_SND_SOC
+	select ADK_LINUX_KERNEL_SND_JZ4740_SOC_I2S
+	select ADK_LINUX_KERNEL_SND_SOC_JZ4740_CODEC
+	select ADK_LINUX_KERNEL_SND_SIMPLE_CARD
+	select ADK_LINUX_KERNEL_SND_SOC_SIMPLE_AMPLIFIER
+	depends on ADK_TARGET_SYSTEM_QI_NANONOTE
+	default m if ADK_TARGET_SYSTEM_QI_NANONOTE
+	default n
+	help
+	  JZ4740 AIC (I2S) with the internal codec and the speaker
+	  amplifier, as described by the qi_lb60 device tree
+	  (simple-audio-card "QI LB60").
 
 config ADK_LINUX_KERNEL_SND_PXA2XX_SOC_SPITZ
 	tristate "Sharp Zaurus SoC"

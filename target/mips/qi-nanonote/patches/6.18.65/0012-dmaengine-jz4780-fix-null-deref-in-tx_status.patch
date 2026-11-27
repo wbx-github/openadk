@@ -1,0 +1,23 @@
+dmaengine: dma-jz4780: fix NULL pointer dereference in tx_status
+
+jzchan->desc is NULL when no transfer is active on the channel, e.g.
+right after terminate_all() or after a non-cyclic transfer completed.
+If a client asks for the status of a cookie that is no longer on the
+issued list in that window (ALSA does this from its pointer callback
+when playback stops or underruns), the kernel oopses.
+
+Check jzchan->desc before using it, as the DMA_ERROR check further
+down already does.
+
+--- a/drivers/dma/dma-jz4780.c
++++ b/drivers/dma/dma-jz4780.c
+@@ -658,7 +658,8 @@
+ 		/* On the issued list, so hasn't been processed yet */
+ 		residue = jz4780_dma_desc_residue(jzchan,
+ 					to_jz4780_dma_desc(vdesc), 0);
+-	} else if (cookie == jzchan->desc->vdesc.tx.cookie) {
++	} else if (jzchan->desc &&
++		   cookie == jzchan->desc->vdesc.tx.cookie) {
+ 		residue = jz4780_dma_desc_residue(jzchan, jzchan->desc,
+ 					jzchan->curr_hwdesc + 1);
+ 	}
