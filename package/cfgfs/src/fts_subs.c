@@ -25,7 +25,13 @@
 #include <sys/stat.h>
 #include <err.h>
 #include <errno.h>
-#include <fts.h>
+/*
+ * Use the bundled fts implementation instead of the C library one:
+ * uClibc-ng's fts may fill in a different struct stat layout than the
+ * one this program is compiled with (e.g. 32-bit targets with 64-bit
+ * time_t), which corrupts st_mode/st_size and thus the packed data.
+ */
+#include "fts_gnu.h"
 #include <stdlib.h>
 #include <string.h>
 

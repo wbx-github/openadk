@@ -10,6 +10,7 @@ SRCS+=		ft_creat.c
 SRCS+=		ft_pack.c
 SRCS+=		ft_packm.c
 SRCS+=		fts_subs.c
+SRCS+=		fts.c
 SRCS+=		header.c
 SRCS+=		minilzop.c
 SRCS+=		unwraps.c
