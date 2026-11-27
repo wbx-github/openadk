@@ -90,6 +90,7 @@ case "$IF_WIRELESS_MODE" in
 				exit 1
 			}
 			driver=wext
+			iwconfig ${IFACE} mode managed
 			iwconfig ${IFACE} essid $IF_WIRELESS_SSID
 		} || {
 			[ -x /usr/sbin/iw ] || {
