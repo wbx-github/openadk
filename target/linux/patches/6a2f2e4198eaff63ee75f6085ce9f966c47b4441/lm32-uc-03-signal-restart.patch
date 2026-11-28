@@ -1,0 +1,28 @@
+diff -Nur linux-6a2f2e4198eaff63ee75f6085ce9f966c47b4441.orig/arch/lm32/kernel/signal.c linux-6a2f2e4198eaff63ee75f6085ce9f966c47b4441/arch/lm32/kernel/signal.c
+--- linux-6a2f2e4198eaff63ee75f6085ce9f966c47b4441.orig/arch/lm32/kernel/signal.c
++++ linux-6a2f2e4198eaff63ee75f6085ce9f966c47b4441/arch/lm32/kernel/signal.c
+@@ -254,10 +254,20 @@
+ 		/* LM32FIX: the syscall result is passed in "retval" and entry.S stores it into
+ 		 * the pt_regs r1 slot only after manage_signals() has returned.  Store it now,
+ 		 * otherwise the signal frame saves the stale first syscall argument in r1 and
+-		 * rt_sigreturn makes the interrupted syscall return that value.  Restart
+-		 * codes keep the original argument. */
+-		if (retval != -ERESTARTNOHAND && retval != -ERESTARTSYS &&
+-		    retval != -ERESTARTNOINTR && retval != -ERESTART_RESTARTBLOCK)
++		 * rt_sigreturn makes the interrupted syscall return that value.  A
++		 * restart code turns into EINTR, or into running the scall again. */
++		if (regs->r8 && (retval == -ERESTARTNOHAND ||
++				 retval == -ERESTART_RESTARTBLOCK ||
++				 (retval == -ERESTARTSYS &&
++				  !(ka.sa.sa_flags & SA_RESTART)))) {
++			/* interrupted by a handler: the call fails with EINTR */
++			regs->r1 = -EINTR;
++		} else if (regs->r8 && (retval == -ERESTARTSYS ||
++					retval == -ERESTARTNOINTR)) {
++			/* restart after the handler: r1 still holds the first
++			 * argument, run the scall again */
++			regs->ea -= 4;
++		} else
+ 			regs->r1 = retval;
+ 		handle_signal(signr, &info, &ka, oldset, regs);
+ 		if (test_thread_flag(TIF_RESTORE_SIGMASK))
