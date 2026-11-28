@@ -103,6 +103,11 @@ CONFIGURE_ARGS+=	--exec-prefix=/usr \
 			--enable-libmount \
 			--enable-all-programs
 
+# uClibc-ng has no 64-bit time_t (UCLIBC_USE_TIME64) for cris
+ifeq ($(ADK_TARGET_ARCH_CRIS),y)
+CONFIGURE_ARGS+=	--disable-year2038
+endif
+
 TARGET_CFLAGS+=		-fPIC
 FAKE_FLAGS+=		INSTALLSUID="install -m 4755"
 HOST_CONFIGURE_ARGS+=	--enable-libblkid \
