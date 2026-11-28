@@ -9,8 +9,8 @@ PKG_RELEASE:=		1
 PKG_HASH:=		08e23937e16d0155e55cab2b51f51fbe10d80a1aa91c4e15442645059b737ef6
 PKG_DESCR:=		wpa supplicant
 PKG_SECTION:=		net/wifi
-PKG_DEPENDS:=		libnl dbus
-PKG_BUILDDEP:=		libnl dbus
+PKG_DEPENDS:=		libnl
+PKG_BUILDDEP:=		libnl
 PKG_NEEDS:=		threads
 PKG_URL:=		http://hostap.epitest.fi/wpa_supplicant/
 PKG_SITES:=		http://w1.fi/releases/
@@ -20,6 +20,12 @@ DISTFILES:=		${PKG_NAME}-${PKG_VERSION}.tar.gz
 PKG_DFLT_WPA_SUPPLICANT:=	y if ADK_TARGET_WITH_WIFI
 
 WRKSRC=			${WRKDIST}/${PKG_NAME}
+
+PKG_FLAVOURS_WPA_SUPPLICANT:=	WITH_DBUS
+PKGFD_WITH_DBUS:=		enable D-Bus control interface (needed by connman)
+PKGFS_WITH_DBUS:=		dbus
+PKGFB_WITH_DBUS:=		dbus
+PKGFX_WITH_DBUS:=		y
 
 PKG_CHOICES_WPA_SUPPLICANT:=	WITH_OPENSSL WITH_GNUTLS WITH_INTERNAL
 PKGCD_WITH_OPENSSL:=		use openssl for crypto
@@ -51,12 +57,20 @@ ifneq (${ADK_PACKAGE_WPA_SUPPLICANT_WITH_GNUTLS},)
 endif
 ifneq (${ADK_PACKAGE_WPA_SUPPLICANT_WITH_INTERNAL},)
 	${SED} "s#openssl#internal#" ${WRKBUILD}/.config
+	# SAE (WPA3) needs elliptic curve crypto, which the internal
+	# crypto library does not provide
+	${SED} "s#^CONFIG_SAE=y#\# CONFIG_SAE is not set#" ${WRKBUILD}/.config
+endif
+ifeq (${ADK_PACKAGE_WPA_SUPPLICANT_WITH_DBUS},)
+	${SED} "s#^CONFIG_CTRL_IFACE_DBUS_NEW=y#\# CONFIG_CTRL_IFACE_DBUS_NEW is not set#" ${WRKBUILD}/.config
 endif
 
 do-install:
+ifneq (${ADK_PACKAGE_WPA_SUPPLICANT_WITH_DBUS},)
 	$(INSTALL_DIR) $(IDIR_WPA_SUPPLICANT)/etc/dbus-1/system.d
 	$(CP) $(WRKBUILD)/dbus/dbus-wpa_supplicant.conf \
 		$(IDIR_WPA_SUPPLICANT)/etc/dbus-1/system.d
+endif
 	${INSTALL_DIR} ${IDIR_WPA_SUPPLICANT}/usr/sbin
 	${INSTALL_BIN} ${WRKBUILD}/wpa_cli \
 		${IDIR_WPA_SUPPLICANT}/usr/sbin/
