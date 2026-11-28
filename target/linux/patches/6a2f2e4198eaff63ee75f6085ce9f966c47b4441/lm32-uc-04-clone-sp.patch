@@ -1,0 +1,13 @@
+diff -Nur linux-6a2f2e4198eaff63ee75f6085ce9f966c47b4441.orig/arch/lm32/kernel/process.c linux-6a2f2e4198eaff63ee75f6085ce9f966c47b4441/arch/lm32/kernel/process.c
+--- linux-6a2f2e4198eaff63ee75f6085ce9f966c47b4441.orig/arch/lm32/kernel/process.c
++++ linux-6a2f2e4198eaff63ee75f6085ce9f966c47b4441/arch/lm32/kernel/process.c
+@@ -213,6 +213,9 @@
+ 
+ 		/* user stack pointer is shared with the parent per definition of vfork */
+ 		p->thread.usp = usp;
++		/* the return to user mode loads sp from the frame, not from
++		 * thread.usp: clone() with a new stack must go there */
++		childsyscallregs->sp = usp;
+ 
+ 		/* kernel stack pointer is not shared with parent, it is the beginning of
+ 		 * the just created new task switch segment on the kernel stack */
