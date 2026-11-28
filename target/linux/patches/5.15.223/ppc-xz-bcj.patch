@@ -1,0 +1,12 @@
+diff -Nur linux-5.15.223.orig/arch/powerpc/boot/wrapper linux-5.15.223/arch/powerpc/boot/wrapper
+--- linux-5.15.223.orig/arch/powerpc/boot/wrapper	2026-11-28 18:43:38.122398419 +0100
++++ linux-5.15.223/arch/powerpc/boot/wrapper	2026-11-28 18:43:38.123963759 +0100
+@@ -384,7 +384,7 @@
+     # recompress the image if we need to
+     case $compression in
+     .xz)
+-        xz --check=crc32 -f -6 "$vmz.$$"
++        xz --check=crc32 --powerpc --lzma2=preset=9e,dict=${XZ_DICT:-8MiB} -f "$vmz.$$"
+         ;;
+     .gz)
+         gzip -n -f -9 "$vmz.$$"

@@ -3044,3 +3044,21 @@ diff -Nur linux-4.4.302.orig/drivers/mtd/nand/rbppc_nand.c linux-4.4.302/drivers
 +
 +module_init(rbppc_nand_init);
 +module_exit(rbppc_nand_exit);
+diff -Nur linux-4.4.302.orig/arch/powerpc/boot/util.S linux-4.4.302/arch/powerpc/boot/util.S
+--- linux-4.4.302.orig/arch/powerpc/boot/util.S	2022-02-03 09:27:54.000000000 +0100
++++ linux-4.4.302/arch/powerpc/boot/util.S	2026-11-14 07:27:08.534421058 +0100
+@@ -46,12 +46,12 @@
+ 	srwi	r4,r4,16
+ 	cmpwi	0,r4,1		/* 601 ? */
+ 	bne	.Ludelay_not_601
+-00:	li	r0,86	/* Instructions / microsecond? */
++5:	li	r0,86	/* Instructions / microsecond? */
+ 	mtctr	r0
+ 10:	addi	r0,r0,0 /* NOP */
+ 	bdnz	10b
+ 	subic.	r3,r3,1
+-	bne	00b
++	bne	5b
+ 	blr
+ 
+ .Ludelay_not_601:
