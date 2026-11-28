@@ -1,0 +1,128 @@
+# cris v10: boot with a squashfs root fs behind the kernel in flash.
+# - head.S: the decompressor passes the flash address after the compressed
+#   kernel in r9.  Besides cramfs at r9, accept a squashfs image at the next
+#   64 KiB boundary (mkfimage pads the kernel to 64 KiB, OpenADK appends
+#   root.squashfs to it) and record it in romfs_start/romfs_length.
+# - axisflashmap: without a partition table the 2 MB default layout was
+#   used and the root fs partition was dropped.  If a root fs was found,
+#   register instead:
+#     mtd0 kernel  from 0 up to the root fs
+#     mtd1 rootfs  root fs up to cfgfs, read-only (root=/dev/mtdblock1)
+#     mtd2 cfgfs   last 256 KiB of the flash, for OpenADK's cfgfs
+# Applies on top of crisv10-axisflashmap-noromfs.patch.
+diff -Nur linux-4.9.337.orig/arch/cris/arch-v10/drivers/axisflashmap.c linux-4.9.337/arch/cris/arch-v10/drivers/axisflashmap.c
+--- linux-4.9.337.orig/arch/cris/arch-v10/drivers/axisflashmap.c	2026-11-28 13:16:15.597827124 +0100
++++ linux-4.9.337/arch/cris/arch-v10/drivers/axisflashmap.c	2026-11-28 13:16:15.786368488 +0100
+@@ -139,6 +139,14 @@
+ };
+ 
+ /* Initialize the ones normally used. */
++/* Used when there is no partition table but a root fs behind the kernel */
++#define AXIS_CFGFS_SIZE	0x40000		/* 256 KiB at the end of the flash */
++static struct mtd_partition axis_romfs_partitions[3] = {
++	{ .name = "kernel" },
++	{ .name = "rootfs", .mask_flags = MTD_WRITEABLE },
++	{ .name = "cfgfs" },
++};
++
+ static struct mtd_partition axis_partitions[MAX_PARTITIONS] = {
+ 	{
+ 		.name = "part0",
+@@ -361,7 +369,40 @@
+ 	}
+ 
+         if (mymtd) {
+-		if (use_default_ptable) {
++		if (use_default_ptable && romfs_in_flash) {
++			/* No partition table, but a root fs image (cramfs or
++			 * squashfs) directly behind the kernel:
++			 *   mtd0 kernel  from 0 up to the root fs
++			 *   mtd1 rootfs  root fs up to cfgfs, read-only
++			 *                (root=/dev/mtdblock1)
++			 *   mtd2 cfgfs   last 256 KiB of the flash
++			 */
++			unsigned long ro = romfs_start - FLASH_CACHED_ADDR;
++			unsigned long cfg = (unsigned long)mymtd->size -
++					    AXIS_CFGFS_SIZE;
++			int nparts = 2;
++
++			axis_romfs_partitions[0].offset = 0;
++			axis_romfs_partitions[0].size = ro;
++			axis_romfs_partitions[1].offset = ro;
++			if (ro + romfs_length <= cfg) {
++				axis_romfs_partitions[1].size = cfg - ro;
++				axis_romfs_partitions[2].offset = cfg;
++				axis_romfs_partitions[2].size = AXIS_CFGFS_SIZE;
++				nparts = 3;
++			} else {
++				axis_romfs_partitions[1].size = romfs_length;
++				printk(KERN_WARNING " rootfs overlaps the last "
++				       "256 KiB, no cfgfs partition\n");
++			}
++			printk(KERN_INFO " Using kernel/rootfs/cfgfs partitions:\n");
++			for (pidx = 0; pidx < nparts; pidx++)
++				printk(pmsg, pidx,
++				       (unsigned)axis_romfs_partitions[pidx].offset,
++				       (unsigned)axis_romfs_partitions[pidx].size);
++			err = mtd_device_register(mymtd, axis_romfs_partitions,
++						  nparts);
++		} else if (use_default_ptable) {
+ 			printk(KERN_INFO " Using default partition table.\n");
+ 			err = mtd_device_register(mymtd,
+ 						  axis_default_partitions,
+diff -Nur linux-4.9.337.orig/arch/cris/arch-v10/kernel/head.S linux-4.9.337/arch/cris/arch-v10/kernel/head.S
+--- linux-4.9.337.orig/arch/cris/arch-v10/kernel/head.S	2026-11-28 13:16:15.592726780 +0100
++++ linux-4.9.337/arch/cris/arch-v10/kernel/head.S	2026-11-28 13:16:15.713861094 +0100
+@@ -13,6 +13,7 @@
+ #include <arch/sv_addr_ag.h>
+ 
+ #define CRAMFS_MAGIC 0x28cd3d45
++#define SQUASHFS_MAGIC 0x73717368
+ #define RAM_INIT_MAGIC 0x56902387
+ #define COMMAND_LINE_MAGIC 0x87109563
+ 
+@@ -255,7 +256,7 @@
+ 	nop
+ 	move.d	[$r9], $r0	; cramfs_super.magic
+ 	cmp.d	CRAMFS_MAGIC, $r0
+-	bne	_no_romfs_in_flash
++	bne	_check_squashfs_in_flash
+ 	nop
+ 	move.d	[$r9+4], $r0	; cramfs_super.length
+ 	move.d	$r0, [romfs_length]
+@@ -268,6 +269,35 @@
+ 
+ 	moveq	1, $r0
+ 	move.d	$r0, [romfs_in_flash]
++
++	jump	_start_it	; enter code, cached this time
++
++_check_squashfs_in_flash:
++	;; mkfimage pads the kernel image to 64 KiB, so a squashfs image
++	;; appended to it starts at the next 64 KiB boundary after r9.
++	move.d	$r9, $r1
++	add.d	0xffff, $r1
++	and.d	0xffff0000, $r1
++	cmp.d	0x0ffffff8, $r1
++	bhs	_no_romfs_in_flash	; outside the flash area
++	nop
++	move.d	[$r1], $r0	; squashfs_super.s_magic
++	cmp.d	SQUASHFS_MAGIC, $r0
++	bne	_no_romfs_in_flash
++	nop
++	move.d	[$r1+40], $r0	; squashfs_super.bytes_used (low 32 bits)
++	add.d	0xfff, $r0	; round up to 4 KiB
++	and.d	0xfffff000, $r0
++	move.d	$r0, [romfs_length]
++#ifdef CONFIG_CRIS_LOW_MAP
++	add.d   0x50000000, $r1	; add flash start in virtual memory (cached)
++#else
++	add.d   0xf0000000, $r1	; add flash start in virtual memory (cached)
++#endif
++	move.d	$r1, [romfs_start]
++
++	moveq	1, $r0
++	move.d	$r0, [romfs_in_flash]
+ 
+ 	jump	_start_it	; enter code, cached this time
+ 

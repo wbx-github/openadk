@@ -52,6 +52,9 @@ config ADK_LINUX_KERNEL_JFFS2_ZLIB
 config ADK_LINUX_KERNEL_SQUASHFS_ZSTD
 	bool
 
+config ADK_LINUX_KERNEL_SQUASHFS_XZ
+	bool
+
 menu "Filesystems"
 
 config ADK_LINUX_KERNEL_EXT2_FS
@@ -252,10 +255,10 @@ config ADK_LINUX_KERNEL_JFFS2_FS
 
 config ADK_LINUX_KERNEL_SQUASHFS
 	tristate "SquashFS filesystem"
-	select ADK_LINUX_KERNEL_SQUASHFS_ZSTD
+	select ADK_LINUX_KERNEL_SQUASHFS_XZ
 	select ADK_LINUX_KERNEL_MISC_FILESYSTEMS
 	help
-	  Squashfs compressed read-only filesystem
+	  Squashfs compressed read-only filesystem (xz compression)
 
 config ADK_LINUX_KERNEL_YAFFS_FS
 	tristate "YAFFS2 filesystem"

@@ -8,7 +8,7 @@ PKG_VERSION:=		4.7.5
 PKG_RELEASE:=		1
 PKG_HASH:=		547b7b7f4d2e44bf91b6fc554664850c69563701deab9fd9cd7e21f694c88ea6
 PKG_DESCR:=		squashfs filesystem utilities
-HOST_BUILDDEP:=		liblzo-host lz4-host
+HOST_BUILDDEP:=		xz-host
 PKG_SECTION:=		sys/fs
 PKG_SITES:=		https://github.com/plougher/squashfs-tools/archive/refs/tags/
 
@@ -23,7 +23,7 @@ include $(ADK_TOPDIR)/mk/package.mk
 $(eval $(call HOST_template,SQUASHFS-TOOLS,squashfs-tools,$(PKG_VERSION)-${PKG_RELEASE}))
 
 HOST_STYLE:=		manual
-HOST_MAKE_FLAGS+=	LZ4_SUPPORT=1 LZO_SUPPORT=1 XATTR_SUPPORT=0 XZ_SUPPORT=0 EXTRA_LDFLAGS=$(LDFLAGS_FOR_BUILD)
+HOST_MAKE_FLAGS+=	LZ4_SUPPORT=0 LZO_SUPPORT=0 XATTR_SUPPORT=0 XZ_SUPPORT=1 EXTRA_LDFLAGS=$(LDFLAGS_FOR_BUILD)
 
 host-build:
 	(cd ${WRKBUILD}/squashfs-tools && env ${HOST_MAKE_ENV} ${MAKE} -f ${MAKE_FILE} \
