@@ -1,0 +1,61 @@
+--- gcc-16.2.0.orig/gcc/config/csky/csky.md
++++ gcc-16.2.0/gcc/config/csky/csky.md
+@@ -1263,7 +1263,7 @@
+   }"
+ )
+ 
+-(define_insn_and_split "cskyv2_addcc"
++(define_insn "cskyv2_addcc"
+   [(set (match_operand:SI	     0 "register_operand"	   "=r,r,&r,&r")
+ 	(if_then_else:SI
+ 	  (ne (reg:CC CSKY_CC_REGNUM) (const_int 0))
+@@ -1274,24 +1274,14 @@
+   "@
+    inct\t%0, %1, %2
+    dect\t%0, %1, %M2
+-   #
+-   #"
+-  "reload_completed && !rtx_equal_p (operands[0], operands[1])"
+-  [(set (match_dup 0)
+-	(if_then_else:SI (ne (reg:CC CSKY_CC_REGNUM) (const_int 0))
+-			 (plus:SI (match_dup 0) (match_dup 2))
+-			 (match_dup 0)))]
+-  {
+-    emit_insn (gen_movf (copy_rtx (operands[0]),
+-			 copy_rtx (operands[1]),
+-			 copy_rtx (operands[0])));
+-  }
++   movf\t%0, %1\;inct\t%0, %1, %2
++   movf\t%0, %1\;dect\t%0, %1, %M2"
+   [(set_attr "length" "4,4,8,8")
+    (set_attr "type" "addsub")]
+ )
+ 
+-(define_insn_and_split "cskyv2_addcc_invert"
+-  [(set (match_operand:SI	     0 "register_operand"	   "=r,r,r,r")
++(define_insn "cskyv2_addcc_invert"
++  [(set (match_operand:SI	     0 "register_operand"	   "=r,r,&r,&r")
+ 	(if_then_else:SI
+ 	  (eq (reg:CC CSKY_CC_REGNUM) (const_int 0))
+ 	  (plus:SI (match_operand:SI 1 "register_operand"	   "0,0,r,r")
+@@ -1301,18 +1291,8 @@
+   "@
+    incf\t%0, %1, %2
+    decf\t%0, %1, %M2
+-   #
+-   #"
+-  "reload_completed && !rtx_equal_p (operands[0], operands[1])"
+-  [(set (match_dup 0)
+-	(if_then_else:SI (eq (reg:CC CSKY_CC_REGNUM) (const_int 0))
+-			 (plus:SI (match_dup 0) (match_dup 2))
+-			 (match_dup 0)))]
+-  {
+-    emit_insn (gen_movt (copy_rtx (operands[0]),
+-			 copy_rtx (operands[1]),
+-			 copy_rtx (operands[0])));
+-  }
++   movt\t%0, %1\;incf\t%0, %1, %2
++   movt\t%0, %1\;decf\t%0, %1, %M2"
+   [(set_attr "length" "4,4,8,8")
+    (set_attr "type" "addsub")]
+ )
