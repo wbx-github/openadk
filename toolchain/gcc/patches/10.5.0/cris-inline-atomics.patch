@@ -1,0 +1,20 @@
+diff -Nur gcc-10.5.0.orig/gcc/config/cris/cris.h gcc-10.5.0/gcc/config/cris/cris.h
+--- gcc-10.5.0.orig/gcc/config/cris/cris.h	2026-11-28 12:07:15.046845806 +0100
++++ gcc-10.5.0/gcc/config/cris/cris.h	2026-11-28 12:07:15.106510077 +0100
+@@ -307,10 +307,14 @@
+ #define TARGET_TRAP_USING_BREAK8 \
+  (cris_trap_using_break8 == 2 ? TARGET_HAS_BREAK : cris_trap_using_break8)
+ 
+-/* Call library functions by default for GNU/Linux.  */
++/* Do not call library functions by default: nothing (not libgcc, not
++   the C library) provides __cris_atcmpxchgr32/__cris_atcmpxchgr16, so
++   every user of atomics failed to link on GNU/Linux.  Use the inline
++   sequences; misaligned atomics trap (see TARGET_TRAP_UNALIGNED_ATOMIC).
++   -munaligned-atomic-may-use-library still selects the old behaviour.  */
+ #define TARGET_ATOMICS_MAY_CALL_LIBFUNCS		\
+  (cris_atomics_calling_libfunc == 2			\
+-  ? TARGET_LINUX : cris_atomics_calling_libfunc)
++  ? 0 : cris_atomics_calling_libfunc)
+ 
+ /* The < v10 atomics turn off interrupts, so they don't need alignment.
+    Incidentally, by default alignment is off there causing variables to
