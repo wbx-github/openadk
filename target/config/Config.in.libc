@@ -194,17 +194,6 @@ endchoice
 #	  holding a tiny assembler /init that prints one line.  Meant for
 #	  bringing up an architecture whose C library is not ported yet.
 
-config ADK_TARGET_LIBC_UTILS
-	bool
-	default n if ADK_TARGET_ARCH_C6X
-	default n if ADK_TARGET_ARCH_LM32
-	default n if ADK_TARGET_ARCH_H8300
-	default n if ADK_TARGET_ARCH_LOONGARCH
-	default n if ADK_TARGET_ARCH_V850
-	default n if ADK_TARGET_CPU_SH_J2
-	default n if ADK_BUILD_COMPILER_LLVM
-	default y
-
 config ADK_TARGET_LIBC
 	string
 	default "uclibc-ng" if ADK_TARGET_LIB_UCLIBC_NG

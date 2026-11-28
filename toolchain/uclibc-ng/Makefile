@@ -414,20 +414,6 @@ $(WRKBUILD)/.compiled: $(WRKBUILD)/.configured
 		UCLIBC_EXTRA_LDFLAGS="$(TARGET_LDFLAGS)" \
 		VERBOSE=1 \
 		all
-ifeq ($(ADK_TARGET_LIBC_UTILS),y)
-	PATH='$(HOST_PATH)' $(MAKE) $(UCLIBC_MAKEOPTS) -C $(WRKBUILD) \
-		ARCH="$(ADK_TARGET_ARCH)" \
-		CROSS_COMPILE="$(TARGET_CROSS)" \
-		CC='$(TARGET_CC)' \
-		HOSTCC="$(HOST_CC)" \
-		PREFIX=$(STAGING_TARGET_DIR) \
-		DEVEL_PREFIX=/usr/ \
-		RUNTIME_PREFIX=/ \
-		UCLIBC_EXTRA_CFLAGS="$(TARGET_CFLAGS)" \
-		UCLIBC_EXTRA_LDFLAGS="$(TARGET_LDFLAGS)" \
-		VERBOSE=1 \
-		utils
-endif
 	touch $@
 
 $(WRKBUILD)/.installed: $(WRKBUILD)/.compiled
@@ -446,19 +432,6 @@ $(WRKBUILD)/.installed: $(WRKBUILD)/.compiled
 	test -e ${STAGING_TARGET_DIR}/usr/lib/Scrt1.o || \
 		ln -f ${STAGING_TARGET_DIR}/usr/lib/crt1.o \
 			${STAGING_TARGET_DIR}/usr/lib/Scrt1.o
-ifeq ($(ADK_TARGET_LIBC_UTILS),y)
-	PATH='$(HOST_PATH)' $(MAKE) -C $(WRKBUILD) \
-		ARCH="$(ADK_TARGET_ARCH)" \
-		CROSS_COMPILE="$(TARGET_CROSS)" \
-		HOSTCC="$(HOST_CC)" \
-		PREFIX=$(STAGING_TARGET_DIR) \
-		DEVEL_PREFIX=/usr/ \
-		RUNTIME_PREFIX=/ \
-		UCLIBC_EXTRA_CFLAGS="$(TARGET_CFLAGS)" \
-		UCLIBC_EXTRA_LDFLAGS="$(TARGET_LDFLAGS)" \
-		VERBOSE=1 \
-		install_utils
-endif
 	touch $@
 
 # rebuild with the full gcc: drop all objects (.config is kept by
@@ -473,6 +446,18 @@ $(WRKBUILD)/.rebuilt: $(WRKBUILD)/.installed
 		clean
 	rm -f $(WRKBUILD)/.compiled $(WRKBUILD)/.installed
 	$(MAKE) install
+	PATH='$(HOST_PATH)' $(MAKE) -C $(WRKBUILD) \
+		ARCH="$(ADK_TARGET_ARCH)" \
+		CROSS_COMPILE="$(TARGET_CROSS)" \
+		CC='$(TARGET_CC)' \
+		HOSTCC="$(HOST_CC)" \
+		PREFIX=$(STAGING_TARGET_DIR) \
+		DEVEL_PREFIX=/usr/ \
+		RUNTIME_PREFIX=/ \
+		UCLIBC_EXTRA_CFLAGS="$(TARGET_CFLAGS)" \
+		UCLIBC_EXTRA_LDFLAGS="$(TARGET_LDFLAGS)" \
+		VERBOSE=1 \
+		install_utils
 	touch $@
 
 rebuild: $(WRKBUILD)/.rebuilt

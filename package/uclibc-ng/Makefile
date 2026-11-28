@@ -47,6 +47,14 @@ ifeq ($(ADK_TARGET_LIBC_WITH_LOCALE),y)
 	$(INSTALL_BIN) $(STAGING_TARGET_DIR)/usr/bin/locale \
 		$(IDIR_UCLIBC_NG)/usr/bin
 endif
+ifeq ($(ADK_BUILD_COMPILER_LLVM),)
+	${INSTALL_DIR} $(IDIR_UCLIBC_NG)/usr/bin
+	$(INSTALL_BIN) $(STAGING_TARGET_DIR)/usr/bin/{ldd,getconf} \
+		$(IDIR_UCLIBC_NG)/usr/bin
+	${INSTALL_DIR} $(IDIR_UCLIBC_NG)/sbin
+	$(INSTALL_BIN) $(STAGING_TARGET_DIR)/sbin/ldconfig \
+		$(IDIR_UCLIBC_NG)/sbin
+endif
 
 uclibc-ng-dev-install:
 	${INSTALL_DIR} ${IDIR_UCLIBC_NG_DEV}/usr/lib ${IDIR_UCLIBC_NG_DEV}/$(ADK_TARGET_LIBC_PATH)
