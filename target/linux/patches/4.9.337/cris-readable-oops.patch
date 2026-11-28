@@ -1,0 +1,52 @@
+# cris: readable oopses.
+# - Print the symbols for IRP (faulting PC) and SRP (return address) next to
+#   the raw register dump; %pS falls back to a plain address without
+#   CONFIG_KALLSYMS.
+# - The stack and call trace dumps build one line out of several printk
+#   calls, but every piece used pr_err(), so each value got its own
+#   timestamp and log record and the dump came out shredded.  Use pr_cont()
+#   for the continuation pieces.
+diff -Nur linux-4.9.337.orig/arch/cris/arch-v10/kernel/traps.c linux-4.9.337/arch/cris/arch-v10/kernel/traps.c
+--- linux-4.9.337.orig/arch/cris/arch-v10/kernel/traps.c	2026-11-28 01:57:20.628071400 +0100
++++ linux-4.9.337/arch/cris/arch-v10/kernel/traps.c	2026-11-28 01:57:20.681244435 +0100
+@@ -26,6 +26,8 @@
+ 
+ 	printk("IRP: %08lx SRP: %08lx DCCR: %08lx USP: %08lx MOF: %08lx\n",
+ 	       regs->irp, regs->srp, regs->dccr, usp, regs->mof);
++	printk("IRP is at %pS\nSRP is at %pS\n",
++	       (void *)regs->irp, (void *)regs->srp);
+ 
+ 	printk(" r0: %08lx  r1: %08lx   r2: %08lx  r3: %08lx\n",
+ 	       regs->r0, regs->r1, regs->r2, regs->r3);
+diff -Nur linux-4.9.337.orig/arch/cris/kernel/traps.c linux-4.9.337/arch/cris/kernel/traps.c
+--- linux-4.9.337.orig/arch/cris/kernel/traps.c	2026-11-28 01:57:20.622886606 +0100
++++ linux-4.9.337/arch/cris/kernel/traps.c	2026-11-28 01:57:20.681125737 +0100
+@@ -75,8 +75,8 @@
+ 			print_ip_sym(addr);
+ #else
+ 			if (i && ((i % 8) == 0))
+-				pr_err("\n       ");
+-			pr_err("[<%08lx>] ", addr);
++				pr_cont("\n       ");
++			pr_cont("[<%08lx>] ", addr);
+ 			i++;
+ #endif
+ 		}
+@@ -123,7 +123,7 @@
+ 		if (((long)stack & (THREAD_SIZE-1)) == 0)
+ 			break;
+ 		if (i && ((i % 8) == 0))
+-			pr_err("\n       ");
++			pr_cont("\n       ");
+ 		if (__get_user(addr, stack)) {
+ 			/* This message matches "failing address" marked
+ 			   s390 in ksymoops, so lines containing it will
+@@ -132,7 +132,7 @@
+ 			break;
+ 		}
+ 		stack++;
+-		pr_err("%08lx ", addr);
++		pr_cont("%08lx ", addr);
+ 	}
+ 	show_trace(sp);
+ }

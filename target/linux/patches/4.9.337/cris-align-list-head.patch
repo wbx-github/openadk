@@ -1,0 +1,66 @@
+# cris: keep list heads pointer aligned.
+# The CRIS ABI byte-aligns struct members, so a struct list_head embedded
+# after an odd-sized member can sit at an odd address.  Since v4.6,
+# page->compound_head shares storage with page->lru.next and bit 0 there
+# means "tail page".  struct lruvec's lists[] in pglist_data ended up at odd
+# addresses (e.g. 0xc02c5c83), so every page whose lru.next pointed at a
+# list head looked like a compound tail page: compound_head() returned a
+# bogus page, PageSwapBacked() and friends read random flags ("Bad
+# rss-counter state" at every exit), activate_page() moved the wrong page
+# (LIST_POISON oops) and set_page_dirty() used a garbage mapping.
+# address_space and rb_node already carry aligned(sizeof(long)) for the same
+# reason; do the same for list_head/hlist and the bit-locked hlist_bl lists.
+diff -Nur linux-4.9.337.orig/include/linux/list_bl.h linux-4.9.337/include/linux/list_bl.h
+--- linux-4.9.337.orig/include/linux/list_bl.h	2026-11-28 02:41:33.217384763 +0100
++++ linux-4.9.337/include/linux/list_bl.h	2026-11-28 02:41:33.266125487 +0100
+@@ -32,11 +32,11 @@
+ 
+ struct hlist_bl_head {
+ 	struct hlist_bl_node *first;
+-};
++} __list_aligned;
+ 
+ struct hlist_bl_node {
+ 	struct hlist_bl_node *next, **pprev;
+-};
++} __list_aligned;
+ #define INIT_HLIST_BL_HEAD(ptr) \
+ 	((ptr)->first = NULL)
+ 
+diff -Nur linux-4.9.337.orig/include/linux/types.h linux-4.9.337/include/linux/types.h
+--- linux-4.9.337.orig/include/linux/types.h	2026-11-28 02:41:33.213227396 +0100
++++ linux-4.9.337/include/linux/types.h	2026-11-28 02:41:33.264138490 +0100
+@@ -181,17 +181,30 @@
+ } atomic64_t;
+ #endif
+ 
++/*
++ * The kernel keeps flags in the low bits of pointers to these structures
++ * (e.g. page->compound_head shares its storage with page->lru.next, and
++ * bit 0 set there means "tail page").  On CRIS, struct members are only
++ * byte aligned by the ABI, so a list_head embedded after an odd-sized
++ * member can land on an odd address.  Force pointer alignment there.
++ */
++#ifdef CONFIG_CRIS
++#define __list_aligned __attribute__((aligned(sizeof(void *))))
++#else
++#define __list_aligned
++#endif
++
+ struct list_head {
+ 	struct list_head *next, *prev;
+-};
++} __list_aligned;
+ 
+ struct hlist_head {
+ 	struct hlist_node *first;
+-};
++} __list_aligned;
+ 
+ struct hlist_node {
+ 	struct hlist_node *next, **pprev;
+-};
++} __list_aligned;
+ 
+ struct ustat {
+ 	__kernel_daddr_t	f_tfree;

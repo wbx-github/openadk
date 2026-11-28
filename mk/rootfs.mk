@@ -43,6 +43,10 @@ MTDDEV:=	root=/dev/mtdblock2
 UBIDEV:=	ubi.mtd=2 root=ubi0:rootfs
 endif
 
+ifeq ($(ADK_TARGET_SYSTEM_FOXBOARD_LX832),y)
+MTDDEV:=	root=/dev/mtdblock1
+endif
+
 ifeq ($(ADK_TARGET_SYSTEM_ACMESYSTEMS_FOXG20),y)
 BLOCKDEV:=	root=/dev/mmcblk0p2
 endif

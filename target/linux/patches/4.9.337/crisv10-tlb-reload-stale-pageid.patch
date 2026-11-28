@@ -1,0 +1,44 @@
+# cris v10: do not reload the TLB with a stale page_id after a page fault.
+# handle_mmu_bus_fault() reads R_MMU_CAUSE (faulting address + page_id),
+# calls do_page_fault() and then writes the new PTE into the TLB with that
+# saved R_MMU_CAUSE value as R_TLB_HI.  do_page_fault() enables interrupts
+# and can sleep, e.g. on NFS I/O.  alloc_context() hands out page_ids round
+# robin and takes them away from live mms, so while we sleep our page_id can
+# go to a newly forked mm.  We get a new page_id on the next switch_mm(), but
+# the TLB entry is still written with the old one: the other process now has
+# our virtual address mapped to our physical page.  Every process maps
+# libc and busybox at the same addresses, so it reads and writes our pages,
+# which corrupts page cache data and page state (bad rss counters, LRU list
+# corruption in activate_page(), hangs).  Only seen with a root fs where
+# faults sleep (NFS); an initramfs never blocks there.  Skip the reload when
+# the context changed; the next access just takes another TLB miss.
+diff -Nur linux-4.9.337.orig/arch/cris/arch-v10/mm/fault.c linux-4.9.337/arch/cris/arch-v10/mm/fault.c
+--- linux-4.9.337.orig/arch/cris/arch-v10/mm/fault.c	2026-11-28 02:28:42.656791970 +0100
++++ linux-4.9.337/arch/cris/arch-v10/mm/fault.c	2026-11-28 02:28:42.702161921 +0100
+@@ -11,6 +11,7 @@
+  */
+ 
+ #include <linux/mm.h>
++#include <linux/sched.h>
+ #include <asm/uaccess.h>
+ #include <asm/pgtable.h>
+ #include <arch/svinto.h>
+@@ -81,6 +82,18 @@
+ 	 * the MMU registers.
+ 	 */
+ 	local_irq_save(flags);
++	/*
++	 * do_page_fault() runs with interrupts enabled and may sleep (e.g.
++	 * waiting for NFS).  Meanwhile alloc_context() may have handed our
++	 * page_id to a new mm and we got a fresh one when switched back in.
++	 * The page_id in 'cause' is then the other mm's: loading our PTE
++	 * with it would map our page into that process.  Only reload if
++	 * the context is still ours.
++	 */
++	if (IO_EXTRACT(R_MMU_CAUSE, page_id, cause) !=
++	    current->active_mm->context.page_id)
++		goto exit;
++	pgd = (pgd_t *)per_cpu(current_pgd, smp_processor_id());
+ 	pmd = (pmd_t *)(pgd + pgd_index(address));
+ 	if (pmd_none(*pmd))
+ 		goto exit;

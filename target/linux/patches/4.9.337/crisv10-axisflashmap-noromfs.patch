@@ -1,0 +1,24 @@
+# cris v10: do not panic when there is no cramfs behind the kernel.
+# head.S only looks for a cramfs superblock after the compressed kernel in
+# flash.  If none is found (NFS root, or any root fs that is not cramfs),
+# axisflashmap_init() wants to put the root fs into an MTD RAM device and,
+# without CONFIG_MTD_MTDRAM, panics with "This kernel cannot boot from RAM!".
+# Just skip the romfs partition instead; the flash partitions are still added.
+diff -Nur linux-4.9.337.orig/arch/cris/arch-v10/drivers/axisflashmap.c linux-4.9.337/arch/cris/arch-v10/drivers/axisflashmap.c
+--- linux-4.9.337.orig/arch/cris/arch-v10/drivers/axisflashmap.c	2026-11-28 01:30:48.516815137 +0100
++++ linux-4.9.337/arch/cris/arch-v10/drivers/axisflashmap.c	2026-11-28 01:30:48.571533302 +0100
+@@ -379,10 +379,10 @@
+ 		/* Create an RAM device for the root partition (romfs). */
+ 
+ #if !defined(CONFIG_MTD_MTDRAM) || (CONFIG_MTDRAM_TOTAL_SIZE != 0)
+-		/* No use trying to boot this kernel from RAM. Panic! */
+-		printk(KERN_EMERG "axisflashmap: Cannot create an MTD RAM "
+-		       "device due to kernel (mis)configuration!\n");
+-		panic("This kernel cannot boot from RAM!\n");
++		/* No cramfs behind the kernel: root comes from elsewhere
++		 * (e.g. NFS), so just do not add a romfs partition. */
++		printk(KERN_INFO "axisflashmap: no romfs image found, "
++		       "not adding a romfs partition\n");
+ #else
+ 		struct mtd_info *mtd_ram;
+ 

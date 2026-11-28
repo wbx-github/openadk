@@ -1,0 +1,19 @@
+# cris: stop gcc from turning the decompressor's memset() into a call to
+# itself.  Since GCC 10, -ftree-loop-distribute-patterns is on at -O2 and
+# recognises the byte loop in arch/cris/boot/compressed/misc.c:memset() as a
+# memset idiom, so memset() calls memset() and recurses until the stack
+# (0x40800000) runs into the decompressor at 0x40700000.  The first call
+# comes from huft_build() inside gunzip(), so the board prints
+# "Uncompressing Linux..." and hangs without "Done".
+diff -Nur linux-4.9.337.orig/arch/cris/boot/compressed/Makefile linux-4.9.337/arch/cris/boot/compressed/Makefile
+--- linux-4.9.337.orig/arch/cris/boot/compressed/Makefile	2026-11-28 01:24:14.253952713 +0100
++++ linux-4.9.337/arch/cris/boot/compressed/Makefile	2026-11-28 01:24:14.258577678 +0100
+@@ -3,7 +3,7 @@
+ #
+ 
+ asflags-y += $(LINUXINCLUDE)
+-ccflags-y += -O2 $(LINUXINCLUDE)
++ccflags-y += -O2 -fno-tree-loop-distribute-patterns $(LINUXINCLUDE)
+ 
+ # asflags-$(CONFIG_ETRAX_ARCH_V32) += -I$(srctree)/include/asm/mach \
+ # 				    -I$(srctree)/include/asm/arch
