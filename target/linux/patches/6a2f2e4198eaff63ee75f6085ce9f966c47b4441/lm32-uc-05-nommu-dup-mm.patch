@@ -1,0 +1,22 @@
+diff -Nur linux-6a2f2e4198eaff63ee75f6085ce9f966c47b4441.orig/kernel/fork.c linux-6a2f2e4198eaff63ee75f6085ce9f966c47b4441/kernel/fork.c
+--- linux-6a2f2e4198eaff63ee75f6085ce9f966c47b4441.orig/kernel/fork.c
++++ linux-6a2f2e4198eaff63ee75f6085ce9f966c47b4441/kernel/fork.c
+@@ -839,6 +839,18 @@
+ 
+ 	memcpy(mm, oldmm, sizeof(*mm));
+ 	mm_init_cpumask(mm);
++#ifndef CONFIG_MMU
++	/*
++	 * dup_mmap() is a no-op without an MMU, so the copy kept the parent's
++	 * VMA list and tree, and a child of clone() without CLONE_VM freed
++	 * the parent's VMAs when it exited.  The child shares the memory and
++	 * owns no mapping; later kernels clear these in mm_init().
++	 */
++	mm->mmap = NULL;
++	mm->mm_rb = RB_ROOT;
++	mm->mmap_cache = NULL;
++	mm->map_count = 0;
++#endif
+ 
+ #ifdef CONFIG_TRANSPARENT_HUGEPAGE
+ 	mm->pmd_huge_pte = NULL;
