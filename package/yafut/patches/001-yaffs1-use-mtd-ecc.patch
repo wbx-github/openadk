@@ -1,0 +1,43 @@
+diff -Nur yafut-git.orig/src/layout.c yafut-git/src/layout.c
+--- yafut-git.orig/src/layout.c	2026-11-28 22:54:40.330920177 +0100
++++ yafut-git/src/layout.c	2026-11-28 22:55:25.445389717 +0100
+@@ -283,6 +283,18 @@
+ 		.end_block = derived->end_block,
+ 		.n_reserved_blocks = constants->reserved_blocks,
+ 		.is_yaffs2 = derived->is_yaffs2,
++		/*
++		 * Yaffs1 (chunks smaller than 1 KiB): let the MTD driver do the
++		 * data ECC. Yaffs' own ECC stores the two line parity bytes in
++		 * the opposite order of the kernel's software Hamming ECC, so
++		 * data written by a kernel Yaffs1 (e.g. RouterOS on MikroTik
++		 * RB333 NAND) would read back as uncorrectable, and data
++		 * written by yafut would not be readable by such systems.
++		 * Only for real NAND (the only storage reporting OOB); images
++		 * and NOR flash are handled as before.
++		 */
++		.use_nand_ecc = !derived->is_yaffs2 &&
++				variables->values.oob_size > 0,
+ 		.inband_tags = derived->inband_tags,
+ 		.no_tags_ecc = opts->disable_ecc_for_tags,
+ 		.skip_checkpt_rd = opts->disable_checkpoints,
+diff -Nur yafut-git.orig/src/ydriver_ioctl.c yafut-git/src/ydriver_ioctl.c
+--- yafut-git.orig/src/ydriver_ioctl.c	2026-11-28 22:54:40.331117527 +0100
++++ yafut-git/src/ydriver_ioctl.c	2026-11-28 22:54:40.356269511 +0100
+@@ -119,7 +119,7 @@
+ 		.ooblen = oob_len,
+ 		.usr_data = (uintptr_t)data,
+ 		.usr_oob = (uintptr_t)oob,
+-		.mode = is_yaffs2 ? MTD_OPS_AUTO_OOB : MTD_OPS_RAW,
++		.mode = is_yaffs2 ? MTD_OPS_AUTO_OOB : MTD_OPS_PLACE_OOB,
+ 	};
+ 
+ 	ret = linux_ioctl(ydriver_data->fd, MEMREAD, &req);
+@@ -157,7 +157,7 @@
+ 		.ooblen = oob_len,
+ 		.usr_data = (uintptr_t)data,
+ 		.usr_oob = (uintptr_t)oob,
+-		.mode = is_yaffs2 ? MTD_OPS_AUTO_OOB : MTD_OPS_RAW,
++		.mode = is_yaffs2 ? MTD_OPS_AUTO_OOB : MTD_OPS_PLACE_OOB,
+ 	};
+ 
+ 	ret = linux_ioctl(ydriver_data->fd, MEMWRITE, &req);
