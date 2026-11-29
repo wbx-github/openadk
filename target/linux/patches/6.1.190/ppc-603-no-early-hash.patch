@@ -1,0 +1,44 @@
+diff -Nur linux-6.1.190.orig/arch/powerpc/kernel/head_book3s_32.S linux-6.1.190/arch/powerpc/kernel/head_book3s_32.S
+--- linux-6.1.190.orig/arch/powerpc/kernel/head_book3s_32.S	2026-11-29 12:49:36.938449983 +0100
++++ linux-6.1.190/arch/powerpc/kernel/head_book3s_32.S	2026-11-29 12:49:36.941354068 +0100
+@@ -883,9 +883,19 @@
+ 	tlbia			/* Clear all TLB entries */
+ 	sync			/* wait for tlbia/tlbie to finish */
+ 	TLBSYNC			/* ... on all CPUs */
++#ifdef CONFIG_PPC_BOOK3S_604
+ 	/* Load the SDR1 register (hash table base & size) */
+ 	lis	r6, early_hash - PAGE_OFFSET@h
+ 	ori	r6, r6, 3	/* 256kB table */
++#else
++	/*
++	 * No hash table on 603-only kernels: SDR1 holds the page directory
++	 * used by the software TLB miss handlers, as set in start_here.
++	 */
++	lis	r6, (swapper_pg_dir - PAGE_OFFSET)@h
++	ori	r6, r6, (swapper_pg_dir - PAGE_OFFSET)@l
++	rlwinm	r6, r6, 4, 0xffff01ff
++#endif
+ 	mtspr	SPRN_SDR1, r6
+ 	blr
+ 
+diff -Nur linux-6.1.190.orig/arch/powerpc/mm/book3s32/mmu.c linux-6.1.190/arch/powerpc/mm/book3s32/mmu.c
+--- linux-6.1.190.orig/arch/powerpc/mm/book3s32/mmu.c	2026-11-29 12:49:36.939903389 +0100
++++ linux-6.1.190/arch/powerpc/mm/book3s32/mmu.c	2026-11-29 12:49:36.942936684 +0100
+@@ -30,9 +30,17 @@
+ 
+ #include <mm/mmu_decl.h>
+ 
++#ifdef CONFIG_PPC_BOOK3S_604
+ u8 __initdata early_hash[SZ_256K] __aligned(SZ_256K) = {0};
+ 
+ static struct hash_pte __initdata *Hash = (struct hash_pte *)early_hash;
++#else
++/*
++ * 603-only kernels have no hash table: the 256k early hash table (plus up to
++ * 256k of alignment padding in .init.data) would only make the image bigger.
++ */
++static struct hash_pte __initdata *Hash;
++#endif
+ static unsigned long __initdata Hash_size, Hash_mask;
+ static unsigned int __initdata hash_mb, hash_mb2;
+ unsigned long __initdata _SDR1;
