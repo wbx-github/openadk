@@ -45,10 +45,10 @@ ifeq ($(ADK_TARGET_LIBC_WITH_LOCALE),y)
 endif
 ifeq ($(ADK_BUILD_COMPILER_LLVM),)
 	${INSTALL_DIR} $(IDIR_UCLIBC_NG)/usr/bin
-	$(INSTALL_BIN) $(STAGING_TARGET_DIR)/usr/bin/{ldd,getconf} \
+	-$(INSTALL_BIN) $(STAGING_TARGET_DIR)/usr/bin/{ldd,getconf} \
 		$(IDIR_UCLIBC_NG)/usr/bin
 	${INSTALL_DIR} $(IDIR_UCLIBC_NG)/sbin
-	$(INSTALL_BIN) $(STAGING_TARGET_DIR)/sbin/ldconfig \
+	-$(INSTALL_BIN) $(STAGING_TARGET_DIR)/sbin/ldconfig \
 		$(IDIR_UCLIBC_NG)/sbin
 endif
 
