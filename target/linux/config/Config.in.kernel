@@ -157,6 +157,12 @@ depends on ADK_TARGET_LINUX_KERNEL_VERSION_6_12 \
 	|| ADK_TARGET_LINUX_KERNEL_VERSION_7_2 \
 	|| ADK_TARGET_LINUX_KERNEL_VERSION_7_3
 
+config ADK_LINUX_KERNEL_PREEMPT_NONE
+	bool "No Forced Preemption (Server)"
+	help
+	  No preemption of kernel code; smallest and fastest kernel, but
+	  with higher latencies. Useful for space constrained systems.
+
 config ADK_LINUX_KERNEL_PREEMPT
 	bool "Preemptible Kernel (Low-Latency Desktop)"
 	select ADK_LINUX_KERNEL_HIGH_RES_TIMERS
