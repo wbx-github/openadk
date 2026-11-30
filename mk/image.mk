@@ -219,7 +219,7 @@ ${FW_DIR}/${ROOTFSUBIFS}: ${TARGET_DIR}
 		mkfs.ubifs -r ${TARGET_DIR} \
 			-m $$PG_SIZE \
 			-e $$((${ADK_TARGET_FLASH_PEB_SIZE} - $$LEB_SIZE)) \
-			-c $$(((${ADK_TARGET_MTD_SIZE} / $$LEB_SIZE))) \
+			-c $$(((${ADK_TARGET_MTD_SIZE} / (${ADK_TARGET_FLASH_PEB_SIZE} - $$LEB_SIZE)))) \
 			-o ${FW_DIR}/rootfs.ubifs; \
 		cd ${FW_DIR} && ubinize -o $@ \
 			-p ${ADK_TARGET_FLASH_PEB_SIZE} \

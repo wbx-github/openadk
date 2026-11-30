@@ -2,6 +2,7 @@
 # material, please see the LICENCE file in the top-level directory.
 
 include $(ADK_TOPDIR)/rules.mk
+include $(ADK_TOPDIR)/mk/rootfs.mk
 include $(ADK_TOPDIR)/mk/kernel-build.mk
 include $(ADK_TOPDIR)/mk/image.mk
 
@@ -64,6 +65,19 @@ targethelp:
 	@echo 'The kernel file is: $(FW_DIR)/${TARGET_KERNEL}'
 	@echo "The RootFS tarball is: $(FW_DIR)/$(ROOTFSUSERTARBALL)"
 endif
+ifeq ($(ADK_TARGET_FS),ubifs)
+targethelp:
+	@echo 'The kernel file is: $(FW_DIR)/${TARGET_KERNEL}'
+ifneq ($(ADK_TARGET_WITH_YAFFS_KERNEL),)
+	@echo 'Use the following command to write it to flash:'
+	@echo 'nand erase /dev/mtdX && yafut -w -d /dev/mtdX -i /path/to/kernel -o /kernel'
+	@echo 'There is also a prepared YAFFS image: $(FW_DIR)/${TARGET_KERNEL}'
+	@echo 'This might be written to flash using standard utilities'
+endif
+	@echo 'The UBI image is: ${FW_DIR}/${ROOTFSUBIFS}'
+	@echo 'Use the following command to write it to flash:'
+	@echo 'ubiformat /dev/mtdX -f /path/to/ubi.img'
+endif
 
 # image creation and kernel install
 kernel-strip:
@@ -72,7 +86,6 @@ kernel-strip:
 kernel-install: kernel-strip
 ifeq ($(ADK_TARGET_SYSTEM_MIKROTIK_RB333),y)
 	@cp $(BUILD_DIR)/linux/arch/powerpc/boot/dtbImage.rb333.elf $(FW_DIR)/$(TARGET_KERNEL)
-	PATH='$(HOST_PATH)' $(TARGET_CROSS)objcopy --add-section kernparm=$(ADK_TOPDIR)/target/ppc/rb333/kernel_parameters.dat $(FW_DIR)/$(TARGET_KERNEL)
 else
 	@cp $(BUILD_DIR)/$(TARGET_KERNEL) $(FW_DIR)/${TARGET_KERNEL}
 endif
@@ -99,4 +112,7 @@ imageinstall: dtb-install createinitramfs targethelp
 endif
 ifeq ($(ADK_TARGET_FS),nfsroot)
 imageinstall: kernel-install $(FW_DIR)/$(ROOTFSUSERTARBALL) targethelp
+endif
+ifeq ($(ADK_TARGET_FS),ubifs)
+imageinstall: kernel-install $(FW_DIR)/$(ROOTFSUBIFS) targethelp
 endif
