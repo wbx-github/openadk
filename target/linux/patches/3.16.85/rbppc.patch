@@ -167,6 +167,20 @@ diff -Nur linux-3.16.85.orig/arch/powerpc/boot/dts/rb333.dts linux-3.16.85/arch/
 +			interrupt-controller;
 +		};
 +
++		enet2: ucc@3000 {
++			tx-clock = <0x18>;
++			rx-clock = <0x17>;
++			mac-address = [00 00 00 00 00 00]; // Filled from the bootloader
++			interrupt-parent = <&qeic>;
++			interrupts = <0x21>;
++			reg = <0x3000 0x200>;
++			device-id = <0x2>;
++			compatible = "ucc_geth";
++			device_type = "network";
++			phy-handle = <&phy1>;
++			pio-handle = <&pio2>;
++		};
++
 +		enet0: ucc@2200 {
 +			device_type = "network";
 +			compatible = "ucc_geth";
@@ -193,20 +207,6 @@ diff -Nur linux-3.16.85.orig/arch/powerpc/boot/dts/rb333.dts linux-3.16.85/arch/
 +			device-id = <0x4>;
 +			phy-handle = <&phy3>;
 +			pio-handle = <&pio4>;
-+		};
-+
-+		enet2: ucc@3000 {
-+			tx-clock = <0x18>;
-+			rx-clock = <0x17>;
-+			mac-address = [00 00 00 00 00 00]; // Filled from the bootloader
-+			interrupt-parent = <&qeic>;
-+			interrupts = <0x21>;
-+			reg = <0x3000 0x200>;
-+			device-id = <0x2>;
-+			compatible = "ucc_geth";
-+			device_type = "network";
-+			phy-handle = <&phy1>;
-+			pio-handle = <&pio2>;
 +		};
 +
 +		mdio@3120 {
