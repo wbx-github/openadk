@@ -4,9 +4,9 @@
 include ${ADK_TOPDIR}/rules.mk
 
 PKG_NAME:=		freetype
-PKG_VERSION:=		2.14.3
+PKG_VERSION:=		2.15.0
 PKG_RELEASE:=		1
-PKG_HASH:=		e61b31ab26358b946e767ed7eb7f4bb2e507da1cfefeb7a8861ace7fd5c899a1
+PKG_HASH:=		9186627467a616d9a9e3e574748ac0c45fa77398e6364edef3041a8ba8d92f64
 PKG_DESCR:=		free, high-quality and portable font engine
 PKG_SECTION:=		libs/fonts
 PKG_DEPENDS:=		zlib
@@ -30,13 +30,6 @@ HOST_CONFIGURE_ARGS+=	--with-zlib \
 			--without-png \
 			--without-bzip2 \
 			--enable-freetype-config
-
-# disable mmap for uCLibc-ng aarch64, otherwise segfaults
-ifeq ($(ADK_TARGET_LIB_UCLIBC_NG),y)
-ifeq ($(ADK_TARGET_ARCH_AARCH64),y)
-CONFIGURE_ARGS+=	--disable-mmap
-endif
-endif
 
 CONFIGURE_ARGS+=	--with-zlib \
 			--without-png \
