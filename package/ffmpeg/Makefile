@@ -4,16 +4,16 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		ffmpeg
-PKG_VERSION:=		8.1
+PKG_VERSION:=		9.1
 PKG_RELEASE:=		1
-PKG_HASH:=		c07039598df7d64d3c8b42c4e25b1959fc908621c6f6c2946881133f3b27eda2
+PKG_HASH:=		1ba978f21a9cdf3506a98afb6b410f62c42a7225b08952ff437204156dfe7bef
 PKG_DESCR:=		record, convert and stream audio & video
 PKG_SECTION:=		libs/video
 PKG_NEEDS:=		threads
 PKG_DEPENDS:=		libncurses libopenssl
 PKG_BUILDDEP:=		ncurses openssl
-PKG_URL:=		http://www.ffmpeg.org/
-PKG_SITES:=		http://www.ffmpeg.org/releases/
+PKG_URL:=		https://www.ffmpeg.org/
+PKG_SITES:=		https://www.ffmpeg.org/releases/
 PKG_LIBNAME:=		libffmpeg
 PKG_OPTS:=		dev
 
