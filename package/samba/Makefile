@@ -4,9 +4,9 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		samba
-PKG_VERSION:=		4.25.1
+PKG_VERSION:=		4.25.2
 PKG_RELEASE:=		1
-PKG_HASH:=		7f367545bca69aa96897628f82f0f04d4b66b3bcb36cb978b9bb952c4b4c428d
+PKG_HASH:=		d9b01dace5cadbc39f103eec4def471edce9af6c84f5ade95ecf47ddf0509f26
 PKG_DESCR:=		file and print server
 PKG_SECTION:=		net/fs
 PKG_DEPENDS:=		libuuid libpopt libgnutls libtirpc
