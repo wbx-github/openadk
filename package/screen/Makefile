@@ -4,9 +4,9 @@
 include ${ADK_TOPDIR}/rules.mk
 
 PKG_NAME:=		screen
-PKG_VERSION:=		5.0.2
-PKG_RELEASE:=		2
-PKG_HASH:=		ca9a2c7e240919bc7ac12124593ae4529bb4eb5f7349d8857829b7e3f0b3b332
+PKG_VERSION:=		5.0.3
+PKG_RELEASE:=		1
+PKG_HASH:=		941c98ffecdca4bff4bbd1cd6f08fbd18967353affc46521040a999dafbd39a2
 PKG_DESCR:=		window manager for the terminal session
 PKG_SECTION:=		sys/utils
 PKG_DEPENDS:=		libncurses
