@@ -4,9 +4,9 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		frr
-PKG_VERSION:=		10.7.0
+PKG_VERSION:=		10.7.1
 PKG_RELEASE:=		1
-PKG_HASH:=		5c56b27756854b8d0a62b3e152d3f9ea08091851b2d686e140fdfb95cd88f612
+PKG_HASH:=		6aaf9d89deb94eeda6acceaa6fe48d8cd365d0908231e58f628538ff49696fc4
 PKG_DESCR:=		internet routing protocol suite
 PKG_SECTION:=		net/route
 PKG_BUILDDEP:=		json-c libyang readline ncurses libcap
