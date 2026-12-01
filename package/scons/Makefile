@@ -4,14 +4,14 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		scons
-PKG_VERSION:=		3.1.2
+PKG_VERSION:=		4.11.1
 PKG_RELEASE:=		1
-PKG_HASH:=		7801f3f62f654528e272df780be10c0e9337e897650b62ddcee9f39fde13f8fb
+PKG_HASH:=		4210d1a80a62e986029208117991b6347ccaaaab37b67463a3ff31ee065dc487
 PKG_DESCR:=		software construction tool
 PKG_SECTION:=		dev/tools
-HOST_BUILDDEP:=		python3-host
+HOST_BUILDDEP:=		python3-host python3-setuptools-host
 PKG_URL:=		http://www.scons.org
-PKG_SITES:=		https://sourceforge.net/projects/scons/files/scons/$(PKG_VERSION)/
+PKG_SITES:=		https://files.pythonhosted.org/packages/42/b9/b7a5c88f348a0c34594d88100872c55fa1cae863ccb222c1c438341b5503/
 
 DISTFILES:=		$(PKG_NAME)-${PKG_VERSION}.tar.gz
 
@@ -27,8 +27,8 @@ $(eval $(call HOST_template,SCONS,scons,$(PKG_VERSION)-${PKG_RELEASE}))
 HOST_STYLE:=		manual
 
 scons-hostinstall:
-	(cd $(WRKBUILD); PATH='$(HOST_PATH)' python setup.py install \
-		--prefix=$(STAGING_HOST_DIR)/usr --install-lib=$(STAGING_HOST_DIR)/usr/lib/scons-$(PKG_VERSION))
+	(cd $(WRKBUILD); PATH='$(HOST_PATH)' python3 setup.py install \
+		--prefix=$(STAGING_HOST_DIR)/usr)
 
 include ${ADK_TOPDIR}/mk/host-bottom.mk
 include ${ADK_TOPDIR}/mk/pkg-bottom.mk
