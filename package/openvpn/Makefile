@@ -4,9 +4,9 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		openvpn
-PKG_VERSION:=		2.7.8
+PKG_VERSION:=		2.7.10
 PKG_RELEASE:=		1
-PKG_HASH:=		c070d1d2440b5a6fca6c2c68645c98cd492116ac36ef4f0946177115532c8e36
+PKG_HASH:=		0584613ade97a5ab67bf3e7b99feaaf6a70d50f8a2600a66cc32ed2458d64d63
 PKG_DESCR:=		vpn solution using ssl/tls
 PKG_DEPENDS:=		libopenssl libcap-ng
 PKG_BUILDDEP:=		openssl libcap-ng
