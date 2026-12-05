@@ -15,14 +15,17 @@ PKG_NEEDS:=		threads
 PKG_URL:=		http://www.videolan.org/vlc/
 PKG_SITES:=		http://download.videolan.org/pub/videolan/vlc/$(PKG_VERSION)/
 
-PKG_FLAVOURS_VLC:=	WITH_BLURAY WITH_MAD WITH_OGG WITH_OPUS WITH_SPEEX WITH_THEORA
+PKG_FLAVOURS_VLC:=	WITH_BLURAY WITH_MAD WITH_MPG123 WITH_OGG WITH_OPUS WITH_SPEEX WITH_THEORA
 PKG_FLAVOURS_VLC+=	WITH_VPX WITH_X264 WITH_X265
 PKGFD_WITH_BLURAY:=	enable bluray support
 PKGFB_WITH_BLURAY:=	libbluray
 PKGFS_WITH_BLURAY:=	libbluray
-PKGFD_WITH_MAD:=	enable mp3 support
+PKGFD_WITH_MAD:=	enable mp3 support (libmad)
 PKGFB_WITH_MAD:=	libmad
 PKGFS_WITH_MAD:=	libmad
+PKGFD_WITH_MPG123:=	enable mpg123 support
+PKGFB_WITH_MPG123:=	mpg123
+PKGFS_WITH_MPG123:=	mpg123
 PKGFD_WITH_OGG:=	enable ogg support
 PKGFB_WITH_OGG:=	libogg
 PKGFS_WITH_OGG:=	libogg
@@ -71,8 +74,7 @@ CONFIGURE_ARGS+=	--disable-lua \
 			--disable-static \
 			--disable-swscale \
 			--enable-avformat \
-			--enable-avcodec \
-			--disable-mpg123
+			--enable-avcodec
 
 ifeq ($(ADK_TARGET_ARCH_ARM_WITH_NEON),)
 CONFIGURE_ARGS+=	--disable-neon
@@ -87,6 +89,11 @@ ifneq ($(ADK_PACKAGE_VLC_WITH_MAD),)
 CONFIGURE_ARGS+=	--enable-mad
 else
 CONFIGURE_ARGS+=	--disable-mad
+endif
+ifneq ($(ADK_PACKAGE_VLC_WITH_MPG123),)
+CONFIGURE_ARGS+=	--enable-mpg123
+else
+CONFIGURE_ARGS+=	--disable-mpg123
 endif
 ifneq ($(ADK_PACKAGE_VLC_WITH_OGG),)
 CONFIGURE_ARGS+=	--enable-ogg
