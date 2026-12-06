@@ -4,9 +4,9 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		xorg-server
-PKG_VERSION:=		21.1.24
+PKG_VERSION:=		21.1.26
 PKG_RELEASE:=		1
-PKG_HASH:=		1a4eb36ca65cc3b1b936566d677a9786e13c11cd5806e951ac55f3f5ce3984af
+PKG_HASH:=		c8609f9cdafde14de7ec7cb406dac9507add1d536df8d3c3e3d3d9c1cd864066
 PKG_DESCR:=		xorg server
 PKG_SECTION:=		x11/drivers
 PKG_DEPENDS:=		libxfont2 pixman libpciaccess libxkbfile libxcvt
@@ -117,6 +117,10 @@ ifeq (${ADK_TARGET_SYSTEM_SHARP_ZAURUS},y)
 endif
 ifeq (${ADK_TARGET_SYSTEM_RASPBERRY_PI5},y)
 	${CP} ./files/xorg.conf.raspberry-pi5 \
+		$(IDIR_XORG_SERVER)/etc/X11/xorg.conf
+endif
+ifeq (${ADK_TARGET_SYSTEM_OLPC_XO_1},y)
+	${CP} ./files/xorg.conf.olpc-xo-1 \
 		$(IDIR_XORG_SERVER)/etc/X11/xorg.conf
 endif
 	# add m4 file to host directory

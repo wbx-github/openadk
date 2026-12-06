@@ -1,0 +1,7 @@
+! OLPC XO-1: the 1200x900 panel is 152x114 mm, i.e. ~200 dpi.
+! Merged by /etc/X11/xinit/xinitrc.
+Xft.dpi: 200
+
+! Use an Xft font in xterm, so it follows the DPI as well
+XTerm*faceName: DejaVu Sans Mono
+XTerm*faceSize: 8

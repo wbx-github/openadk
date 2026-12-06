@@ -5,7 +5,7 @@ include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		vlc
 PKG_VERSION:=		3.0.24
-PKG_RELEASE:=		1
+PKG_RELEASE:=		3
 PKG_HASH:=		e7cab503d1d7d5849b89d2cf0e1ee60d0ef6d012407791b644b9cfc0cc225fdf
 PKG_DESCR:=		popular media player
 PKG_SECTION:=		mm/video
@@ -27,8 +27,8 @@ PKGFD_WITH_MPG123:=	enable mpg123 support
 PKGFB_WITH_MPG123:=	mpg123
 PKGFS_WITH_MPG123:=	mpg123
 PKGFD_WITH_OGG:=	enable ogg support
-PKGFB_WITH_OGG:=	libogg
-PKGFS_WITH_OGG:=	libogg
+PKGFB_WITH_OGG:=	libogg libvorbis
+PKGFS_WITH_OGG:=	libogg libvorbis libvorbisenc
 PKGFD_WITH_OPUS:=	enable opus support
 PKGFB_WITH_OPUS:=	opus
 PKGFS_WITH_OPUS:=	libopus
@@ -57,24 +57,22 @@ TARGET_CFLAGS+=		-fPIC
 
 AUTOTOOL_STYLE:=	autoreconf
 CONFIGURE_ENV+=		ac_cv_func_sched_getaffinity=no
-CONFIGURE_ARGS+=	--disable-lua \
-			--disable-dbus \
+CONFIGURE_ARGS+=	--disable-dbus \
+			--disable-lua \
 			--disable-a52 \
 			--disable-fribidi \
-			--disable-skins2 \
 			--disable-dvdnav \
 			--disable-libxml2 \
 			--disable-jack \
-			--disable-xcb \
 			--disable-taglib \
 			--without-kde-solid \
 			--enable-run-as-root \
 			--enable-libgcrypt \
-			--disable-optimizations \
 			--disable-static \
-			--disable-swscale \
+			--enable-optimizations \
 			--enable-avformat \
-			--enable-avcodec
+			--enable-avcodec \
+			--with-x
 
 ifeq ($(ADK_TARGET_ARCH_ARM_WITH_NEON),)
 CONFIGURE_ARGS+=	--disable-neon
@@ -96,9 +94,9 @@ else
 CONFIGURE_ARGS+=	--disable-mpg123
 endif
 ifneq ($(ADK_PACKAGE_VLC_WITH_OGG),)
-CONFIGURE_ARGS+=	--enable-ogg
+CONFIGURE_ARGS+=	--enable-ogg --enable-vorbis
 else
-CONFIGURE_ARGS+=	--disable-ogg
+CONFIGURE_ARGS+=	--disable-ogg --disable-vorbis
 endif
 ifneq ($(ADK_PACKAGE_VLC_WITH_OPUS),)
 CONFIGURE_ARGS+=	--enable-opus
@@ -140,6 +138,12 @@ vlc-install:
 		$(IDIR_VLC)/usr/bin
 	$(CP) $(WRKINST)/usr/lib/vlc/plugins/* \
 		$(IDIR_VLC)/usr/lib/vlc/plugins
+	# helper library used by the xcb_* video output plugins
+	$(CP) $(WRKINST)/usr/lib/vlc/libvlc_xcb_events.so* \
+		$(IDIR_VLC)/usr/lib/vlc
+	# plugin cache generator, run by /etc/init.d/vlc and vlc.postinst
+	$(INSTALL_BIN) $(WRKINST)/usr/lib/vlc/vlc-cache-gen \
+		$(IDIR_VLC)/usr/lib/vlc
 	-rm $(IDIR_VLC)/usr/lib/vlc/plugins/*/*.la
 	-rm $(IDIR_VLC)/usr/lib/vlc/plugins/*/*.a
 

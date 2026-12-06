@@ -1,0 +1,15 @@
+# OLPC XO-1
+#
+# The 1200x900 panel driven by the DCON is 152x114 mm (~200 dpi).
+# Tell the X server its physical size, so it reports the real DPI.
+
+Section "Monitor"
+	Identifier	"Panel"
+	DisplaySize	152 114
+EndSection
+
+Section "Device"
+	Identifier	"Geode"
+	Driver		"geode"
+	Option		"Monitor-default" "Panel"
+EndSection

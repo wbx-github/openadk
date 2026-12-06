@@ -5,7 +5,7 @@ include ${ADK_TOPDIR}/rules.mk
 
 PKG_NAME:=		fontconfig
 PKG_VERSION:=		2.18.3
-PKG_RELEASE:=		1
+PKG_RELEASE:=		3
 PKG_HASH:=		4f7b554a38cdf78c033f666c8871f3749e14a094f65a07f630c91ed0b43d35e3
 PKG_DESCR:=		library for configuring and customizing font access
 PKG_SECTION:=		libs/fonts
@@ -35,6 +35,15 @@ fontconfig-install:
 	${INSTALL_DIR} ${IDIR_FONTCONFIG}/usr/lib ${IDIR_FONTCONFIG}/etc/fonts
 	${CP} ${WRKINST}/usr/lib/libfontconfig.so* ${IDIR_FONTCONFIG}/usr/lib
 	$(CP) ${WRKINST}/etc/fonts/* ${IDIR_FONTCONFIG}/etc/fonts
+	# the symlinks in /etc/fonts/conf.d point to these
+	${INSTALL_DIR} ${IDIR_FONTCONFIG}/usr/share/fontconfig
+	$(CP) ${WRKINST}/usr/share/fontconfig/conf.avail \
+		${IDIR_FONTCONFIG}/usr/share/fontconfig
+ifeq (${ADK_TARGET_SYSTEM_OLPC_XO_1},y)
+	${INSTALL_DIR} ${IDIR_FONTCONFIG}/etc/fonts/conf.d
+	${CP} ./files/99-dpi.conf \
+		${IDIR_FONTCONFIG}/etc/fonts/conf.d
+endif
 
 include ${ADK_TOPDIR}/mk/host-bottom.mk
 include ${ADK_TOPDIR}/mk/pkg-bottom.mk

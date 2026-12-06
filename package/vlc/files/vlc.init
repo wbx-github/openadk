@@ -1,0 +1,37 @@
+#!/bin/sh
+#PKG vlc
+#INIT 90
+. /etc/rc.conf
+
+plugindir=/usr/lib/vlc/plugins
+
+case $1 in
+autostop) ;;
+autostart)
+	test x"${vlc:-NO}" = x"NO" && exit 0
+	exec sh $0 start
+	;;
+start)
+	# create the VLC plugin cache once, so VLC does not have to
+	# scan all plugins on every start
+	test -f $plugindir/plugins.dat && exit 0
+	if [ -w $plugindir ]; then
+		/usr/lib/vlc/vlc-cache-gen $plugindir
+	else
+		mount -o remount,rw / && \
+			/usr/lib/vlc/vlc-cache-gen $plugindir
+		mount -o remount,ro /
+	fi
+	;;
+stop)
+	;;
+restart)
+	rm -f $plugindir/plugins.dat
+	sh $0 start
+	;;
+*)
+	echo "Usage: $0 {start | restart}"
+	exit 1
+	;;
+esac
+exit $?

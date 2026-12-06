@@ -5,7 +5,7 @@ include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		xinit
 PKG_VERSION:=		1.4.4
-PKG_RELEASE:=		1
+PKG_RELEASE:=		2
 PKG_HASH:=		45cca1b0f3a963105f43cecc24e9cc4db0d14faa87bd9860b9ec563e8c73fc47
 PKG_DESCR:=		x window system initializer
 PKG_SECTION:=		x11/utils
@@ -36,5 +36,11 @@ xinit-install:
 	$(INSTALL_DIR) $(IDIR_XINIT)/etc/X11/xinit
 	$(INSTALL_DATA) $(WRKINST)/etc/X11/xinit/xinitrc \
 		$(IDIR_XINIT)/etc/X11/xinit/
+ifeq (${ADK_TARGET_SYSTEM_OLPC_XO_1},y)
+	$(CP) ./files/xinitrc.olpc-xo-1 \
+		$(IDIR_XINIT)/etc/X11/xinit/xinitrc
+	$(CP) ./files/Xresources.olpc-xo-1 \
+		$(IDIR_XINIT)/etc/X11/xinit/.Xresources
+endif
 
 include $(ADK_TOPDIR)/mk/pkg-bottom.mk
