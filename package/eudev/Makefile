@@ -4,9 +4,9 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		eudev
-PKG_VERSION:=		3.2.15
+PKG_VERSION:=		3.3.1
 PKG_RELEASE:=		1
-PKG_HASH:=		eb69809fc0d1187f2463ab2149c53aa9f42a78e59f14ebea68eae6cb6b4fc1c3
+PKG_HASH:=		4d43e291ae0bd4dae220742425f05726a374f4db105875160ae07fc8784d61c9
 PKG_DESCR:=		device manager
 PKG_SECTION:=		sys/utils
 PKG_BUILDDEP:=		gperf-host
