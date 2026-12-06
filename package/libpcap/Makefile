@@ -4,9 +4,9 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		libpcap
-PKG_VERSION:=		1.10.7
+PKG_VERSION:=		1.11.1
 PKG_RELEASE:=		1
-PKG_HASH:=		0b394ac90dbc0a9838ff97468e05c9c9a3e873dec2514cd58db65d859d296e31
+PKG_HASH:=		7985b1d20ff82c1e384115038046e0b15034648c6f45c92e08601d4ee1b369ed
 PKG_DESCR:=		low-level packet capture library
 PKG_SECTION:=		libs/net
 PKG_URL:=		http://www.tcpdump.org/
