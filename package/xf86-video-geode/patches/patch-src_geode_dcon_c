@@ -1,0 +1,20 @@
+--- xf86-video-geode-2.18.2.orig/src/geode_dcon.c	2025-08-11 20:37:47.000000000 +0200
++++ xf86-video-geode-2.18.2/src/geode_dcon.c	2026-12-06 00:48:00.247544117 +0100
+@@ -45,8 +45,16 @@
+ {
+     static int _dval = -1;
+ 
++    /*
++     * The kernel DCON driver creates /sys/devices/platform/dcon, which is
++     * also what we use for sleep/freeze below.  Fall back to the OLPC AC
++     * power supply: it was called "olpc-ac" in older kernels and is
++     * "olpc_ac" in current ones.
++     */
+     if (_dval == -1)
+-        _dval = (access("/sys/class/power_supply/olpc-ac", F_OK) == 0);
++        _dval = (access("/sys/devices/platform/dcon", F_OK) == 0 ||
++                 access("/sys/class/power_supply/olpc_ac", F_OK) == 0 ||
++                 access("/sys/class/power_supply/olpc-ac", F_OK) == 0);
+ 
+     return (Bool) _dval;
+ }
