@@ -1,0 +1,32 @@
+media: marvell: mcam: set the subdev in the TRY_FMT pad state
+
+mcam_vidioc_try_fmt_vid_cap() builds a v4l2_subdev_state on the stack
+with only .pads set.  Since the subdev state rework,
+__v4l2_subdev_state_get_format() looks at state->sd->entity.num_pads,
+so the sensor's set_fmt (ov7670) dereferences a NULL pointer on every
+VIDIOC_TRY_FMT, e.g. when VLC opens /dev/video0 on the OLPC XO-1:
+
+  BUG: kernel NULL pointer dereference, address: 00000020
+  __v4l2_subdev_state_get_format+0x25
+  ov7670_set_fmt+0x2f
+  call_set_fmt_state+0x3e
+  mcam_vidioc_try_fmt_vid_cap+0xe2
+
+Point the state at the sensor subdev, as atmel-isi already does, and
+zero-initialise the pad config.
+
+diff --git linux-6.18.65.orig/drivers/media/platform/marvell/mcam-core.c linux-6.18.65/drivers/media/platform/marvell/mcam-core.c
+index c9605317e..bae930294 100644
+--- linux-6.18.65.orig/drivers/media/platform/marvell/mcam-core.c
++++ linux-6.18.65/drivers/media/platform/marvell/mcam-core.c
+@@ -1351,8 +1351,9 @@ static int mcam_vidioc_try_fmt_vid_cap(struct file *filp, void *priv,
+ 	struct mcam_camera *cam = video_drvdata(filp);
+ 	struct mcam_format_struct *f;
+ 	struct v4l2_pix_format *pix = &fmt->fmt.pix;
+-	struct v4l2_subdev_pad_config pad_cfg;
++	struct v4l2_subdev_pad_config pad_cfg = {};
+ 	struct v4l2_subdev_state pad_state = {
++		.sd = cam->sensor,
+ 		.pads = &pad_cfg,
+ 	};
+ 	struct v4l2_subdev_format format = {

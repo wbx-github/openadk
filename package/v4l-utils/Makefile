@@ -9,6 +9,7 @@ PKG_RELEASE:=		1
 PKG_HASH:=		6828828a17775526eb93fb258a9294d1d1073d633c344dd71ecd4e7a1ffb7dfc
 PKG_DESCR:=		video4linux utilities
 PKG_SECTION:=		mm/video
+PKG_DEPENDS:=		libjpeg-turbo libv4l
 PKG_BUILDDEP:=		libjpeg-turbo
 PKG_SITES:=		https://www.linuxtv.org/downloads/v4l-utils/
 PKG_NEEDS:=		intl
