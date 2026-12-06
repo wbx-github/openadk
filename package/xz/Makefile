@@ -4,9 +4,9 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		xz
-PKG_VERSION:=		5.8.4
+PKG_VERSION:=		5.8.5
 PKG_RELEASE:=		1
-PKG_HASH:=		0014c7886930454fe8bd4228665b51af55eeae560ea135c9c4cd33f55b2591d9
+PKG_HASH:=		7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789
 PKG_DESCR:=		xz compression application
 PKG_SECTION:=		app/archive
 PKG_URL:=		https://tukaani.org/xz/
