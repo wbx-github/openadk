@@ -1,0 +1,791 @@
+#!/usr/bin/perl -w
+
+#*****************************************************************************
+#!
+#! FILE NAME  : boot_etraxfs
+#!
+#! PARAMETERS : See print_help() function or run with -h.
+#!
+#! DESCRIPTION: Extract the partition information and flash size and any registers 
+#!              that should be set from the kimage or fimage file, and then boot it. 
+#!              
+#!
+#! FUNCTIONS  : convert_size
+#!              extract_hw_settings
+#!              get_dword
+#!              calculate_sdram_init
+#!              sdram_command
+#!              print_help
+#!              get_word
+#!              get_dword_str
+#!              parse_fwinfo
+#!              check_img_csum
+#!              check_part_csum
+#!              media_type
+#!
+#!----------------------------------------------------------------------------
+#! HISTORY
+#!
+#! $Log: boot_etraxfs,v $
+#! Revision 1.9  2006/11/28 14:31:37  ricardw
+#! Always exit with jump, thus booting even NAND flash images.
+#! media_type() now checks correct offset in fwinfo area.
+#! Don't complain to user when fwinfo missing, unless verbose specified, just
+#! silently assume NOR flash or RAM bootable image.
+#! When downloading to NAND, leave rescue partition in RAM so it can be used
+#! to boot from (requires an image that is capable NAND booting from RAM).
+#!
+#! Revision 1.8  2006/11/21 11:00:13  ronny
+#! skip rescue partition for -f
+#!
+#! Revision 1.7  2006/11/20 14:07:27  ronny
+#! Small fix in help text.
+#!
+#! Revision 1.6  2006/11/20 10:41:01  ricardw
+#! Latest version (no image checksum if not -f or -F) from Ronny.
+#!
+#! Revision 1.5  2006/11/17 15:13:30  ricardw
+#! NAND flash compatibility. From Ronny. Requires new fsboot for NAND flash.
+#!
+#! Revision 1.4  2005/07/05 10:08:39  starvik
+#! Exit when JUMP is received
+#!
+#! Revision 1.3  2005/03/20 16:34:31  starvik
+#! Removed unconditional printouts.
+#!
+#! Revision 1.2  2004/09/23 12:01:20  starvik
+#! Avoid Guinness TR 83
+#!
+#! Revision 1.1  2004/06/09 07:09:23  starvik
+#! Boot loader script for ETRAX FS
+#!
+#!
+#!----------------------------------------------------------------------------
+#! (C) Copyright 2004-2006, Axis Communications AB, LUND, SWEDEN
+#!****************************************************************************
+# $Id: boot_etraxfs,v 1.9 2006/11/28 14:31:37 ricardw Exp $
+
+#****************** INCLUDE FILES SECTION ************************************
+
+use FindBin qw($RealBin);
+use strict;
+
+use Getopt::Std;
+use File::Basename;
+use Fcntl qw( SEEK_SET SEEK_CUR );
+
+#****************** VARIABLE DECLARATION SECTION *****************************
+
+use vars qw($my_name %opts);
+use vars qw($text_start $cmd);
+use vars qw($image_name $image_size);
+use vars qw($offset $source_offset $flash_size $flashing_size);
+use vars qw($sdram_cfg_grp0_address $sdram_cfg_grp1_address);
+use vars qw($sdram_timing_address $sdram_cmd_address);
+use vars qw($sdram_precharge $sdram_nop $sdram_refresh $sdram_mrs);
+use vars qw($nand);
+
+#****************** CONSTANT SECTION *****************************************
+
+# Register addresses
+$sdram_cfg_grp0_address       = "b0014010";
+$sdram_cfg_grp1_address       = "b0014014";
+$sdram_timing_address         = "b0014018";
+$sdram_cmd_address            = "b001401c";
+
+# SDRAM commands
+$sdram_mrs = 3;
+$sdram_precharge = 2;
+$sdram_refresh = 1;
+$sdram_nop = 0;
+
+#****************** MAIN PROGRAM SECTION *************************************
+
+# The name of this program.
+$my_name = basename($0);
+
+# Get options
+getopts('b:d:fFhi:o:O:pR:s:S:nNvcu', \%opts);
+
+&print_help if ($opts{'h'});
+
+# Name and existance of the image
+$image_name = ($opts{'i'} ? $opts{'i'} : 'fimage');
+die "Could not find the image $image_name!\n" unless (-s $image_name);
+
+open(FILE, "$image_name") || die("Could not open '$image_name'");
+
+my $sudo = '';
+$sudo = 'sudo' if($opts{'u'});
+
+if ($opts{'f'} || $opts{'F'})
+{
+  $image_size = -s $image_name;
+
+  $offset = ($opts{'f'} ? 0x10000 : 0);
+
+  $offset = &convert_size($opts{'o'}) if (defined($opts{'o'}));
+
+  die("$my_name: Invalid destination offset\n") if ($offset !~ /^\d+$/);
+
+  my $base_name = basename($image_name);
+  if ($base_name eq 'timage' || $base_name eq 'flash1.img')
+  {
+    $source_offset = 0;
+  }
+  else
+  {
+    $source_offset = $offset;
+  }
+
+  $source_offset = &convert_size($opts{'O'}) if (defined($opts{'O'}));
+
+  die("$my_name: Invalid source offset\n") if ($source_offset !~ /^\d+$/);
+  die("$my_name: Source offset > image size\n") if ($source_offset > $image_size);
+
+  if (defined($opts{'S'}))
+  {
+    # Backwards compatibility to allow specifying the flash size in MB
+    # without using an M suffix
+    $opts{'S'} .= 'M' if ($opts{'S'} =~ /^\d+$/ && $opts{'S'} <= 16);
+
+    $flash_size = &convert_size($opts{'S'});
+  }
+  else
+  {
+    # Calculate a flash size large enough for the image without the checksum
+    # and HWID.
+    $flash_size = ($image_size - $source_offset + $offset) & 0xFFFF0000;
+  }
+
+  die("$my_name: Invalid flash size\n") if ($flash_size !~ /^\d+$/);
+  die("$my_name: Destination offset > flash size\n") if ($offset > $flash_size);
+  if (defined($opts{'s'}))
+  {
+    $flashing_size = &convert_size($opts{'s'});
+  }
+  else
+  {
+    $flashing_size = $flash_size - $offset;
+  }
+
+  die("$my_name: Invalid size to flash\n") if ($flashing_size !~ /^\d+$/);
+
+  if ($flashing_size > $flash_size - $offset)
+  {
+    $flashing_size = $flash_size - $offset;
+    printf("Warning: Flashing size limited to 0x%lx due to the offset (0x%lx) and flash size (0x%lx).\n", $flashing_size, $offset, $flash_size);
+  }
+
+  if ($flashing_size > $image_size - $source_offset)
+  {
+    $flashing_size = $image_size - $source_offset;
+    printf("Warning: Flashing size limited to 0x%lx due to the offset (0x%lx) and image size (0x%lx).\n", $flashing_size, $source_offset, $image_size);
+  }
+}
+
+
+# Create the command line to boot the image
+# Prefer the helpers installed next to this script (sudo resets PATH).
+$cmd = (-x "$RealBin/etraxfsboot") ? "$RealBin/etraxfsboot" : 'etraxfsboot';
+
+#die("Cannot find etraxfsboot program in your PATH!\n") unless (system('etraxfsboot --help > /dev/null') == 0);
+
+$cmd .= " --device $opts{'d'}" if ($opts{'d'});
+
+$cmd .= &extract_hw_settings;
+
+$cmd .= " --bootfile $opts{'b'}" if ($opts{'b'});
+
+if($opts{'f'} || $opts{'F'}) {
+  &check_img_csum();
+}
+
+# NAND?
+if (!$opts{'n'} && ($opts{'N'} || (&media_type() == 2))) {
+  $nand = 1;
+}
+
+$cmd .= " --find JUMP --exitonfind ";
+
+if ($opts{'f'} || $opts{'F'}) {
+  if($nand) {
+    $cmd .= ' --setreg 0xb0038000 0x000000f0 '; # pinmux setting
+  }
+  
+  if(&parse_fwinfo($opts{'F'})) {
+    # according to fwinfo
+    $cmd = "cat $image_name | $sudo " . $cmd;
+  }
+  else {
+    $cmd .= " --file $image_name $text_start";
+
+    if($nand) {
+      $cmd .= sprintf(" --nandflash %lx %lx %lx %lx ",
+		      hex($text_start) + $source_offset, 
+		      $offset, $flash_size, $flashing_size);
+      $cmd .= " --jump $text_start";
+      
+    }
+    else {    # NOR
+      $cmd .= sprintf(" --flash %lx %lx %lx --jump 0",
+		      hex($text_start) + $source_offset, 
+		      $offset, $flashing_size);
+    }
+  }
+  
+}
+else {
+  $cmd .= " --file $image_name $text_start";
+  $cmd .= " --jump $text_start";
+}
+
+if ($opts{'p'})
+{
+  print "Command:\n$cmd\n";
+}
+else
+{
+  system($cmd);
+}
+
+exit 0;
+
+#****************** FUNCTION DEFINITION SECTION ******************************
+
+#*****************************************************************************
+##
+## FUNCTION NAME: convert_size
+##
+##****************************************************************************
+
+sub convert_size
+{
+  my($arg) = @_;
+  my $size;
+
+  if ($arg =~ /^0x([\da-fA-F]+)([kM])?$/)
+  {
+    $size = hex($1);
+  }
+  elsif ($arg =~ /^(\d+)([kM])?$/)
+  {
+    $size = $1;
+  }
+  else
+  {
+    return -1;
+  }
+
+  if (!defined($2))
+  {
+    return $size;
+  }
+  elsif ($2 eq 'k')
+  {
+    return $size * 1024;
+  }
+  elsif ($2 eq 'M')
+  {
+    return $size * 1048576;
+  }
+}
+
+#*****************************************************************************
+##
+## FUNCTION NAME: extract_hw_settings
+##
+##****************************************************************************
+
+sub extract_hw_settings
+{
+  my $data;
+  my $dbg_port;
+  my $return_value = "";
+  my $sdram_cfg_grp0;
+  my $sdram_cfg_grp1;
+  my $sdram_timing;
+  my $bif_core_rw_grp3_cfg;
+
+  # The hw information table has the following format
+  #
+  # "HW_PARAM_MAGIC"
+  # text_start (dword)
+  # serial debg port (dword)
+  # register address (dword)
+  # register value (dword)
+  # ...
+  # 0
+
+  while (<FILE>)
+  {
+    if (m/HW_PARAM_MAGIC/g)
+    {
+      # Seek to first byte after magic
+      seek(FILE, -length($_) + pos($_), SEEK_CUR);
+      last;
+    }
+  }
+
+  $text_start = &get_dword_str;
+  $dbg_port = &get_dword_str;
+
+  print "Register settings in image:\n" if($opts{'v'});
+
+  while (1)
+  {
+    my $register = &get_dword_str;
+    my $value = &get_dword_str;
+
+    last if ($register eq "00000000");
+
+    
+    print "0x$register=0x$value\n" if($opts{'v'});
+
+    if ($register eq $sdram_cfg_grp0_address)
+    {
+	$sdram_cfg_grp0 = $value;
+    }
+    elsif ($register eq $sdram_cfg_grp1_address)
+    {
+	$sdram_cfg_grp1 = $value;
+    }
+    elsif ($register eq 'b0038000')
+    {
+      die;
+    }
+    elsif ($register eq $sdram_timing_address)
+    {
+	$sdram_timing = $value;
+	next;			
+    }
+    elsif ($register eq $sdram_cmd_address)
+    {
+	$return_value .= &calculate_sdram_init($sdram_timing, $sdram_cfg_grp0, 
+					       $sdram_cfg_grp1, $value);
+    }
+    
+    $return_value .= " --setreg $register $value";
+  }
+
+  return $return_value;
+}
+
+#*****************************************************************************
+##
+## FUNCTION NAME: get_dword_str
+##
+##****************************************************************************
+
+sub get_dword_str()
+{
+  my $data;
+
+  read(FILE, $data, 4);
+
+  return unpack("H8", pack("V", unpack("N", $data)));
+}
+
+#*****************************************************************************
+##
+## FUNCTION NAME: get_dword
+##
+##****************************************************************************
+
+sub get_dword()
+{
+  my $data;
+
+  read(FILE, $data, 4);
+
+  return unpack("V", $data);
+}
+
+#*****************************************************************************
+##
+## FUNCTION NAME: get_word
+##
+##****************************************************************************
+
+sub get_word()
+{
+  my $data;
+
+  read(FILE, $data, 2);
+
+  return unpack("v", $data);
+}
+
+#*****************************************************************************
+##
+## FUNCTION NAME: calculate_sdram_init
+##
+##****************************************************************************
+
+sub calculate_sdram_init
+{
+  # Refer to ETRAX FS Designers Reference for a description of SDRAM
+  # initialization
+  my $sdram_timing_val = hex($_[0]);
+  my $sdram_cfg_grp0_val = hex($_[1]);
+  my $sdram_cfg_grp1_val = hex($_[2]);
+  my $sdram_cmd_val = hex($_[3]);
+
+  my $bus_width = $sdram_cfg_grp0_val & 0x00000200;
+  my $speed;
+  my $cas_latency;
+  my $mrs_data;
+  my $temp;
+  my $return_value;
+  my $value;
+  my $timing_no_refresh;
+
+  $mrs_data = ($sdram_cmd_val & 0x00007ff8) >> 3;
+  $sdram_cmd_val &= 0x00000007; # Make sure mrs data is 0
+  $cas_latency = $sdram_timing_val & 0x7;
+  $timing_no_refresh = $sdram_timing_val & ~(3 << 14);
+
+  # Calculate value of mrs_data
+  # CAS latency = 2 && bus_width = 32 => 0x40
+  # CAS latency = 3 && bus_width = 32 => 0x60
+  # CAS latency = 2 && bus_width = 16 => 0x20
+  # CAS latency = 3 && bus_width = 16 => 0x30
+  if ($mrs_data == 0)
+  {
+    if ($bus_width == 0) # 16 bits
+    {
+      $mrs_data = $cas_latency == 2 ? 0x20 : 0x30;
+    }
+    else # 32 bits
+    {
+      $mrs_data = $cas_latency == 2 ? 0x40 : 0x60;
+    }
+  }
+
+  $return_value .= sprintf(" --setreg $sdram_timing_address %lx", $timing_no_refresh);
+
+  $return_value .= &sdram_command($sdram_nop);
+  $return_value .= " --pause 20000";
+
+  $return_value .= &sdram_command($sdram_precharge);
+  $return_value .= &sdram_command($sdram_nop);
+
+  $return_value .= " --setreg +0 7";
+  $return_value .= " --label label1";
+  $return_value .= &sdram_command($sdram_refresh);
+  $return_value .= &sdram_command($sdram_nop);
+  $return_value .= " --loop +0 label1";
+
+  $return_value .= &sdram_command($sdram_mrs, $mrs_data);
+  $return_value .= &sdram_command($sdram_nop);
+
+  $return_value .= sprintf(" --setreg $sdram_timing_address %lx", $sdram_timing_val);
+
+  return $return_value;
+}
+
+#*****************************************************************************
+##
+## FUNCTION NAME: sdram_command
+##
+##****************************************************************************
+
+sub sdram_command
+{
+  my($value, $mrs_data) = @_;
+
+  if ($value == $sdram_mrs)
+  {
+    $value = sprintf("%lx", $value | ($mrs_data << 3));
+  }
+  else
+  {
+    $value = sprintf("%lx", $value);
+  }
+
+  return " --setreg $sdram_cmd_address $value";
+}
+
+#*****************************************************************************
+##
+## FUNCTION NAME: check_img_csum
+##
+##****************************************************************************
+
+sub check_img_csum()
+{ # check image checksum
+  (my $a,$a,$a,$a,$a,$a,$a,my $size) = stat $image_name;
+  my $csum;
+  
+  seek(FILE, $size-16, SEEK_SET) or die "Cannot seek to csum in '$image_name'.";
+  read(FILE, my $file_sum, 16);
+  if ($file_sum =~ /^ *\d+$/) {
+    my $imgsum = (-x "$RealBin/imgsum") ? "$RealBin/imgsum" : 'imgsum';
+    $csum = `$imgsum "$image_name"`;
+    die "Cannot run imgsum.\n" if ($? != 0);
+    
+    # Subtract checksum of checksum
+    for(my $i=0; $i!=16; $i++) {
+      $csum -= ord(substr($file_sum, $i, 1));
+    }
+    
+    $file_sum+=0;		# convert to int
+  }
+  else {
+    $file_sum = -1;
+    $csum     = 0;
+  }
+  
+  if ($file_sum != $csum) {
+    print "Image checksum corrupt, is $csum, should be $file_sum.\n";
+    die if(!$opts{'c'});
+  }
+  print "\nImage checksum $csum OK.\n" if(($opts{'v'} && !$opts{'c'}));
+  
+  seek(FILE, 0, SEEK_SET) or die "Cannot seek in '$image_name'.";
+}
+
+#*****************************************************************************
+##
+## FUNCTION NAME: check_part_csum
+## PARAMETERS: ptable_len, $ptable_cksum
+##
+## File descriptor must be at start of ptable checksum area when this is called,
+## it returns to the same place.
+##****************************************************************************
+
+sub check_part_csum($$) 
+{ # check partition checksum
+  my ($ptable_len, $ptable_cksum) = @_;
+  my $sum;
+  my $data;
+  
+  read(FILE, $data, $ptable_len);
+  
+  for (my $i=0; $i<$ptable_len; $i++) {
+    $sum += ord(substr($data,$i,1));
+  }
+  
+  if($sum != $ptable_cksum) {
+    print "Partitition table checksum corrupt, is $sum should be $ptable_cksum.\n";
+    die if(!$opts{'c'});
+  }
+  print "Partitition table checksum OK.\n" if(($opts{'v'} && !$opts{'c'}));
+  
+  seek(FILE, -$ptable_len, SEEK_CUR) or die "Cannot seek to ptable in '$image_name'";
+}
+
+#*****************************************************************************
+##
+## FUNCTION NAME: media_type
+##
+##****************************************************************************
+
+sub media_type()
+{
+  my $ret;
+
+  seek(FILE, 512, SEEK_SET) or die "Cannot seek to fwinfo in '$image_name'.";
+
+  my $magic = &get_dword();
+  die "Fwinfo area in image is uninitialized." if ($magic == 0xbfd0573a);
+
+  if ($magic != 0xa930ebf3) {
+    $ret = 1; # Assume NOR if no media type set
+    printf("No fwinfo found in image; assuming NOR flash or RAM boot\n") if ($opts{'v'});
+  }
+  else
+  {
+    # extract media type
+    for(my $i=1; $i<8; $i++) {
+      $ret = &get_dword();
+    }
+  
+    printf("media_type:           %s\n",      $ret == 1 ? "NOR" : "NAND") if($opts{'v'});
+  
+  }
+  return $ret;
+}
+
+#*****************************************************************************
+##
+## FUNCTION NAME: parse_fwinfo
+##
+##****************************************************************************
+
+sub parse_fwinfo($)
+{
+  my ($all) = @_;
+  my $start = 0;			# first partition, 0 or 1
+
+  if (!$all) {
+    $start = 1;
+  }
+
+  seek(FILE, 512, SEEK_SET) or die "Cannot seek to fwinfo in '$image_name'.";
+
+  my $magic = &get_dword();
+  die "Fwinfo area in image is uninitialized." if ($magic == 0xbfd0573a);
+
+  if ($magic != 0xa930ebf3) {
+    printf("No fwinfo found in image; assuming NOR flash\n") if ($opts{'v'});
+    return 0;
+  }
+  
+  &get_dword();			# major 
+  &get_dword();			# minor
+  &get_dword();			# bootblkpar_flash_addr
+  my $bootblkpar_flash_end = &get_dword();			# bootblkpar_flash_end
+  &get_dword();			# ptable_flash_addr
+  my $ptable_img_addr      = &get_dword();			
+  my $media_type           = &get_dword();			
+  &get_dword();			# media_erasesize
+  &get_dword();			# media_pagesize
+  my $media_totalsize_mb   = &get_dword(); # media_totalsize_mb
+
+  if($opts{'v'}) {
+    print "\nfwinfo:\n";
+    printf("media_type:           %s\n",      $media_type == 1 ? "NOR" : "NAND");
+    printf("bootblkpar_flash_end: 0x%8.8x\n", $bootblkpar_flash_end);
+    printf("ptable_img_addr:      0x%8.8x\n", $ptable_img_addr);
+    printf("media_totalsize_mb:   %d\n",      $media_totalsize_mb);
+  }
+
+  seek(FILE, $ptable_img_addr, SEEK_SET) or die "Cannot seek to ptable in '$image_name'";
+  seek(FILE, 10, SEEK_CUR) or die "Cannot seek to ptable in '$image_name'";
+  
+  if (&get_word() != 0xbeef) {
+    print "Wrong magic in ptable!\n";
+    return 0;
+  }
+
+  my $ptable_len   = &get_word();
+  my $ptable_cksum = &get_dword();
+  if ($opts{'v'}) {
+    print "ptable_len:   $ptable_len\n";    
+    print "ptable_cksum: $ptable_cksum\n";
+  }
+
+  check_part_csum($ptable_len, $ptable_cksum);
+
+  my @offset;
+  my @len;
+  my @max;
+
+  if (1) {		# add rescue partition
+    @offset       = (0);
+    @len          = ($ptable_img_addr);
+    @max          = (0x3ffff);
+  }
+  
+  for (my $i=32; $i<$ptable_len;$i+=32) {
+    $offset[$i/32]   = $bootblkpar_flash_end+&get_dword(); # 
+    $len[$i/32]      = &get_dword();
+    $max[($i/32)-1]  = $offset[$i/32] -1 if ($i>32);
+    seek(FILE, 32-8, SEEK_CUR) or die "Cannot seek to ptable in '$image_name'!";
+  }
+
+  # -R: keep the end of the flash (e.g. a cfgfs partition) untouched
+  my $reserve = defined($opts{'R'}) ? &convert_size($opts{'R'}) : 0;
+  die("$my_name: Invalid reserve size\n") if ($reserve !~ /^\d+$/);
+  $max[$#offset]  = $media_totalsize_mb*1024*1024-1-$reserve;
+  die("$my_name: Last partition does not fit in front of the reserved area\n")
+    if ($offset[$#offset] + $len[$#offset] - 1 > $max[$#offset]);
+
+  print "\nPartitions:\n" if($opts{'v'});
+  
+  my $startaddr = "0x40000000";
+  my $bufaddr = hex($startaddr);
+
+  for (my $i=0; $i<=$#max;$i++) {
+    if($all || ($i >= 1)) { # skip rescue for 'f'
+      printf("offset 0x%8.8x, max 0x%8.8x, len %8.8x\n", 
+	     $offset[$i],		    
+	     $max[$i],		    
+	     $len[$i]) if($opts{'v'}); 
+    }
+
+    $cmd .= sprintf(" --file - 0x%8.8x 0x%8.8x ", $bufaddr, $len[$i]);
+
+    if($nand) {
+      if($all || ($i >= 1)) { # skip rescue for 'f'
+	$cmd .= sprintf("--nandflash 0x%8.8x 0x%8.8x 0x%8.8x 0x%8.8x ", 
+	                $bufaddr,
+			$offset[$i], 
+			$max[$i],    
+			$len[$i]);   
+      }
+      # Leave rescue partition in RAM for booting
+      $bufaddr += $len[$i] if ($i == 0);
+    }
+    else {
+      $cmd .= sprintf("--flash 0x%8.8x 0x%8.8x 0x%8.8x ", 
+                      $bufaddr,
+		      $offset[$i], 
+		      $len[$i]);   
+    }
+  }
+  $cmd .= "--jump " . ($nand ? "$startaddr" : "0");
+
+  return 1;
+}
+
+#*****************************************************************************
+##
+## FUNCTION NAME: print_help
+##
+##****************************************************************************
+
+sub print_help
+{
+  print "\nAXIS $my_name, ", '$Revision: 1.9 $ ', "\n";
+  die <<EOT;
+Copyright (C) 2004-2006 Axis Communications AB
+
+DESCRIPTION:
+  This program is used to boot (and flash) a linux image to a box.
+  It tries to extract the required ETRAX FS settings from the image file.
+
+SYNTAX:
+  $my_name [options]
+
+OPTIONS:
+  -b <bootfile>           : The boot image to use.
+  -d <device>             : The network interface to use, default is eth0.
+  -f                      : Flash all partitions except the first one according to
+                            fwinfo in the image. If no fwinfo flash to address 0x10000.
+  -F                      : Flash all partitions according to fwinfo in the image. 
+                            If no fwinfo flash to address 0x0.
+  -h                      : Print this help text.
+  -i <image>              : The path and name of the image to use, default
+                            is fimage.
+  -o <offset>             : The offset in the flash where the flashing starts.
+  -O <offset>             : The offset in the image file where the flashing
+                            starts from.
+  -p                      : Print the resulting etraxfsboot command instead
+                            of executing it.
+  -s <size>               : How much to flash (default is the size of the
+			    flash minus the offset specified using -o or -f).
+  -S <size>               : The size of the flash.
+
+  -v                      : Verbose
+
+  -n                      : NOR flash, overrides fwinfo
+
+  -N                      : NAND flash, overrides fwinfo
+
+  -c                      : Continue, ignoring checksum error.
+
+  -R <size>               : NAND: do not touch the last <size> bytes of the
+                            flash (e.g. -R 1M for an OpenADK cfgfs partition).
+
+  -u                      : Run boot program as a user, using sudo, not setuid
+
+  All sizes and offsets above can be specified as decimal numbers, or as
+  hexadecimal numbers by prefixing them with 0x. It is also possible to use
+  the suffixes k and M to specify kilo (1024) or mega (1048576).
+
+EOT
+}
+
+#****************** END OF FILE boot_linux ***********************************

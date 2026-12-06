@@ -1,0 +1,47 @@
+diff -Nur linux-4.4.302.orig/arch/cris/arch-v32/drivers/Kconfig linux-4.4.302/arch/cris/arch-v32/drivers/Kconfig
+--- linux-4.4.302.orig/arch/cris/arch-v32/drivers/Kconfig
++++ linux-4.4.302/arch/cris/arch-v32/drivers/Kconfig
+@@ -222,6 +222,16 @@
+ 	  Say Y if your boot code, kernel and root file system is in
+ 	  NAND flash. Say N if they are in NOR flash.
+ 
++config ETRAX_NANDFLASH_CFGFS_SIZE
++	int "Size of cfgfs partition at the end of NAND flash"
++	depends on ETRAX_NANDBOOT
++	default 0
++	help
++	  If not 0, this many bytes are split off the end of the last
++	  partition of the Axis partition table and registered as an
++	  extra MTD partition named "cfgfs" (used by OpenADK cfgfs).
++	  Must be a multiple of the NAND erase block size.
++
+ config ETRAX_CARDBUS
+         bool "Cardbus support"
+         depends on ETRAX_ARCH_V32
+diff -Nur linux-4.4.302.orig/arch/cris/arch-v32/drivers/axisflashmap.c linux-4.4.302/arch/cris/arch-v32/drivers/axisflashmap.c
+--- linux-4.4.302.orig/arch/cris/arch-v32/drivers/axisflashmap.c
++++ linux-4.4.302/arch/cris/arch-v32/drivers/axisflashmap.c
+@@ -487,6 +487,23 @@
+ 		}
+ 	}
+ 
++#if defined(CONFIG_ETRAX_NANDBOOT) && (CONFIG_ETRAX_NANDFLASH_CFGFS_SIZE > 0)
++	/* Split a "cfgfs" partition off the end of the last partition. */
++	if (ptable_ok && main_mtd && main_mtd->type == MTD_NANDFLASH &&
++	    pidx > 1 && pidx < MAX_PARTITIONS &&
++	    axis_partitions[pidx - 1].size >
++	    CONFIG_ETRAX_NANDFLASH_CFGFS_SIZE) {
++		axis_partitions[pidx - 1].size -=
++			CONFIG_ETRAX_NANDFLASH_CFGFS_SIZE;
++		axis_partitions[pidx].offset =
++			axis_partitions[pidx - 1].offset +
++			axis_partitions[pidx - 1].size;
++		axis_partitions[pidx].size = CONFIG_ETRAX_NANDFLASH_CFGFS_SIZE;
++		axis_partitions[pidx].name = "cfgfs";
++		pidx++;
++	}
++#endif
++
+ 	/* Decide whether to use default partition table. */
+ 	/* Only use default table if we actually have a device (main_mtd) */
+ 

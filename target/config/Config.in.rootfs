@@ -70,11 +70,12 @@ config ADK_TARGET_ROOTFS_SQUASHFS
 	select ADK_HOST_NEED_QEMU if ADK_TARGET_QEMU
 	select ADK_TARGET_QEMU_WITH_BLOCK if ADK_TARGET_QEMU
 	depends on ADK_TARGET_WITH_MTD \
+		|| ADK_TARGET_WITH_NAND \
 		|| ADK_TARGET_SYSTEM_QEMU_MICROBLAZE_S3ADSP1800 \
 		|| ADK_TARGET_SYSTEM_QEMU_MICROBLAZE_ML605 \
 		|| ADK_TARGET_SYSTEM_QEMU_H8300
 	help
-	  highly compressed read-only filesystem for MTD flash systems.
+	  highly compressed read-only filesystem for flash systems.
 
 config ADK_TARGET_ROOTFS_JFFS2
 	bool "Compressed read-write root filesystem (jffs2)"
@@ -82,20 +83,22 @@ config ADK_TARGET_ROOTFS_JFFS2
 	select ADK_HOST_NEED_MTD_UTILS
 	select ADK_TARGET_QEMU_WITH_BLOCK if ADK_TARGET_QEMU
 	depends on ADK_TARGET_WITH_MTD \
+		|| ADK_TARGET_WITH_NAND \
 		|| ADK_TARGET_SYSTEM_QEMU_MICROBLAZE_S3ADSP1800 \
 		|| ADK_TARGET_SYSTEM_QEMU_MICROBLAZE_ML605
 	help
-	  compressed read-write filesystem for MTD flash systems.
+	  compressed read-write filesystem for flash systems.
 
 config ADK_TARGET_ROOTFS_UBIFS
-	bool "UBIFS root filesystem (NAND)"
+	bool "UBIFS root filesystem"
 	select ADK_LINUX_KERNEL_UBIFS_FS if ADK_TARGET_OS_LINUX
 	select ADK_HOST_NEED_MTD_UTILS
 	select ADK_HOST_NEED_KERNEL2MINOR
 	select ADK_HOST_NEED_YAFUT if ADK_TARGET_WITH_YAFFS_KERNEL
-	depends on ADK_TARGET_WITH_NAND
+	depends on ADK_TARGET_WITH_NAND \
+		|| ADK_TARGET_WITH_MTD
 	help
-	  Root filesystem on NAND flash with UBI.
+	  Root filesystem on flash with UBI.
 
 config ADK_TARGET_ROOTFS_NFSROOT
 	bool "NFS root"

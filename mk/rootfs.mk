@@ -52,6 +52,10 @@ ifeq ($(ADK_TARGET_SYSTEM_FOXBOARD_LX832),y)
 MTDDEV:=	root=/dev/mtdblock1
 endif
 
+ifeq ($(ADK_TARGET_SYSTEM_AXIS_89_DEVICE_SERVER),y)
+MTDDEV:=	root=/dev/mtdblock3
+endif
+
 ifeq ($(ADK_TARGET_SYSTEM_ACMESYSTEMS_FOXG20),y)
 BLOCKDEV:=	root=/dev/mmcblk0p2
 endif

@@ -1,0 +1,12 @@
+diff -Nur linux-4.4.302.orig/arch/cris/boot/compressed/Makefile linux-4.4.302/arch/cris/boot/compressed/Makefile
+--- linux-4.4.302.orig/arch/cris/boot/compressed/Makefile
++++ linux-4.4.302/arch/cris/boot/compressed/Makefile
+@@ -3,7 +3,7 @@
+ #
+ 
+ asflags-y += $(LINUXINCLUDE)
+-ccflags-y += -O2 $(LINUXINCLUDE)
++ccflags-y += -O2 -ffreestanding -fno-tree-loop-distribute-patterns $(LINUXINCLUDE)
+ 
+ # asflags-$(CONFIG_ETRAX_ARCH_V32) += -I$(srctree)/include/asm/mach \
+ # 				    -I$(srctree)/include/asm/arch

@@ -5,7 +5,7 @@ include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		etrax-tools
 PKG_VERSION:=		1.0
-PKG_RELEASE:=		1
+PKG_RELEASE:=		2
 PKG_DESCR:=		flash tools for cris etrax boards
 PKG_SECTION:=		base/tools
 
@@ -29,6 +29,13 @@ etrax-tools-hostinstall:
 	$(CP) $(WRKBUILD)/boot_linux $(STAGING_HOST_DIR)/usr/bin
 	$(CP) $(WRKBUILD)/e100boot/sbl/e100boot.stripped \
 		$(STAGING_HOST_DIR)/usr/bin/e100boot
+	# ETRAX FS: network boot/flash (etraxfsboot is a prebuilt i386 binary
+	# from the Axis devboard SDK), image checksum helper and the
+	# AXIS 89 NAND image builder
+	$(HOST_CC) -o $(STAGING_HOST_DIR)/usr/bin/imgsum $(WRKBUILD)/imgsum.c
+	install -m 0755 $(WRKBUILD)/boot_etraxfs $(STAGING_HOST_DIR)/usr/bin
+	install -m 0755 $(WRKBUILD)/etraxfsboot $(STAGING_HOST_DIR)/usr/bin
+	install -m 0755 $(WRKBUILD)/mkaxis89img.py $(STAGING_HOST_DIR)/usr/bin
 
 
 include ${ADK_TOPDIR}/mk/host-bottom.mk
