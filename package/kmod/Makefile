@@ -4,9 +4,9 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		kmod
-PKG_VERSION:=		34.3
+PKG_VERSION:=		34.4
 PKG_RELEASE:=		1
-PKG_HASH:=		985554de49c21a58abd68c6cda2251384e1e5bb08b3b14c7f02b51f4c90c2958
+PKG_HASH:=		4c7942dda4793d08f975270322db582c9701438afd4d76ed9e6e7cf4094cb967
 PKG_DESCR:=		kernel module utils
 PKG_SECTION:=		sys/utils
 PKG_DEPENDS:=		libkmod
