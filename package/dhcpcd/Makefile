@@ -4,13 +4,13 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		dhcpcd
-PKG_VERSION:=		9.1.1
+PKG_VERSION:=		10.5.3
 PKG_RELEASE:=		1
-PKG_HASH:=		bb742911be1f660db42a7323acc793b587f467c5de5b7186735c16d20204737d
+PKG_HASH:=		d6ed68a8ab4abe8759c5ec35545d2b3e4abbb9bf3c184d2c7a88eb4cac887fe1
 PKG_DESCR:=		dhcp client
 PKG_SECTION:=		net/dns
 PKG_URL:=		https://roy.marples.name/projects/dhcpcd
-PKG_SITES:=		https://roy.marples.name/downloads/dhcpcd/
+PKG_SITES:=		https://github.com/NetworkConfiguration/dhcpcd/releases/download/v$(PKG_VERSION)/
 
 include $(ADK_TOPDIR)/mk/package.mk
 
