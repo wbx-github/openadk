@@ -4,9 +4,9 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		pam
-PKG_VERSION:=		1.7.2
+PKG_VERSION:=		1.7.4
 PKG_RELEASE:=		1
-PKG_HASH:=		d7ce5cb6e07ee8603d8af41a672bcb515b9d27079ee309fb3f729a8020166694
+PKG_HASH:=		5020001fda50a8af0de8a6e1a9b446d07d4488a3c4d3e4d3460d222548530ac6
 PKG_DESCR:=		pluggable authentication modules
 PKG_DEPENDS_GLIBC:=	libxcrypt
 PKG_BUILDDEP:=		meson-host
