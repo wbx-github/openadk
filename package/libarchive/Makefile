@@ -4,9 +4,9 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		libarchive
-PKG_VERSION:=		3.8.10
+PKG_VERSION:=		3.8.11
 PKG_RELEASE:=		1
-PKG_HASH:=		56cad765459d5ee25a3b761f90c47d99379d28297fbfb72d908880d6b875fb96
+PKG_HASH:=		a3dc0872b1b39da34dc18ef1b944f0f11ffd37425d70ae04be679279f1cf43d2
 PKG_DESCR:=		multiformat archive and compression library
 PKG_SECTION:=		libs/comp
 PKG_URL:=		https://www.libarchive.org/
