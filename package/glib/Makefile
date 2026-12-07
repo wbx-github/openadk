@@ -4,10 +4,10 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		glib
-PKG_VERSION:=		2.84.3
+PKG_VERSION:=		2.90.2
 PKG_RELEASE:=		1
-PKG_EXTRAVER:=		2.84
-PKG_HASH:=		aa4f87c3225bf57ca85f320888f7484901a17934ca37023c3bd8435a72db863e
+PKG_EXTRAVER:=		2.90
+PKG_HASH:=		edf473b4f5ee70a31d2410622ee605dc4a2c8c46dbc0ec53c9abbaf3960232fd
 PKG_DESCR:=		low-level core library that forms the basis of gtk+
 PKG_SECTION:=		libs/misc
 PKG_DEPENDS:=		pcre2 zlib libffi
