@@ -240,6 +240,14 @@ TARGET_LDFLAGS+=	-Wl,--secure-plt
 endif
 endif
 
+# binutils uses 1 MiB as the maximum page size for sparc64 and aligns the
+# end of RELRO to it, padding every shared object and executable by up to
+# 1 MiB.  Linux on sparc64 uses 8 KiB pages.
+ifeq ($(ADK_TARGET_ARCH_SPARC64),y)
+TARGET_LDFLAGS_PAGESIZE:=	-Wl,-z,max-page-size=0x2000
+TARGET_LDFLAGS+=	$(TARGET_LDFLAGS_PAGESIZE)
+endif
+
 ifeq ($(ADK_TARGET_LIB_NEWLIB),)
 ifneq ($(ADK_TARGET_BINFMT_ELF)$(ADK_TARGET_WITH_MMU),y)
 ifeq ($(ADK_TARGET_USE_STATIC_LIBS_ONLY)$(ADK_TARGET_USE_STATIC_AND_SHARED_LIBS),y)
