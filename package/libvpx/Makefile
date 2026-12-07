@@ -4,9 +4,9 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		libvpx
-PKG_VERSION:=		1.15.2
+PKG_VERSION:=		1.17.0
 PKG_RELEASE:=		1
-PKG_HASH:=		26fcd3db88045dee380e581862a6ef106f49b74b6396ee95c2993a260b4636aa
+PKG_HASH:=		1020f184046187baa2985dbde38e0691f49c44088bca7a1842b0236c6081dc0a
 PKG_DESCR:=		vp8/vp9 codec library
 PKG_SECTION:=		libs/video
 PKG_BUILDDEP:=		yasm-host
