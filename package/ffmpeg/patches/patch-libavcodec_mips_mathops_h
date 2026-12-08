@@ -1,0 +1,20 @@
+--- ffmpeg-9.1.orig/libavcodec/mips/mathops.h	2026-12-08 09:09:04.722516027 +0100
++++ ffmpeg-9.1/libavcodec/mips/mathops.h	2026-12-08 09:09:04.727055465 +0100
+@@ -28,7 +28,7 @@
+ 
+ #if HAVE_INLINE_ASM
+ 
+-#if HAVE_LOONGSON3
++#if HAVE_LOONGSON3 && ARCH_MIPS64
+ 
+ #define MULH MULH
+ static inline av_const int MULH(int a, int b)
+@@ -60,7 +60,7 @@
+     return t;
+ }
+ 
+-#endif /* HAVE_LOONGSON3 */
++#endif /* HAVE_LOONGSON3 && ARCH_MIPS64 */
+ 
+ #endif /* HAVE_INLINE_ASM */
+ 

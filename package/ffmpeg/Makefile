@@ -5,7 +5,7 @@ include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		ffmpeg
 PKG_VERSION:=		9.1
-PKG_RELEASE:=		1
+PKG_RELEASE:=		2
 PKG_HASH:=		1ba978f21a9cdf3506a98afb6b410f62c42a7225b08952ff437204156dfe7bef
 PKG_DESCR:=		record, convert and stream audio & video
 PKG_SECTION:=		libs/video
