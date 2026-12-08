@@ -1,0 +1,27 @@
+diff -Nur gcc-16.2.0.orig/libgcc/config/ia64/t-linux-static-unwind gcc-16.2.0/libgcc/config/ia64/t-linux-static-unwind
+--- gcc-16.2.0.orig/libgcc/config/ia64/t-linux-static-unwind	1970-01-01 01:00:00.000000000 +0100
++++ gcc-16.2.0/libgcc/config/ia64/t-linux-static-unwind	2026-12-07 08:53:56.655710595 +0100
+@@ -0,0 +1,5 @@
++# Without a shared libgcc there is no libunwind.so to forward to; build
++# the IA-64 unwinder into libgcc.a.
++LIB2ADDEH = $(srcdir)/config/ia64/unwind-ia64.c \
++  $(srcdir)/config/ia64/fde-glibc.c \
++  $(srcdir)/unwind-sjlj.c $(srcdir)/unwind-c.c
+diff -Nur gcc-16.2.0.orig/libgcc/config.host gcc-16.2.0/libgcc/config.host
+--- gcc-16.2.0.orig/libgcc/config.host	2026-12-07 08:53:16.911805266 +0100
++++ gcc-16.2.0/libgcc/config.host	2026-12-07 08:55:52.835429565 +0100
+@@ -959,7 +959,13 @@
+ 	extra_parts="crtbegin.o crtend.o crtbeginS.o crtendS.o crtfastmath.o"
+ 	tmake_file="${tmake_file} ia64/t-ia64 ia64/t-ia64-elf t-crtfm t-softfp-tf ia64/t-softfp t-softfp ia64/t-softfp-compat ia64/t-eh-ia64"
+ 	if test x$with_system_libunwind != xyes ; then
+-		tmake_file="${tmake_file} t-libunwind-elf ia64/t-linux-libunwind"
++		if test x$enable_shared = xyes ; then
++			tmake_file="${tmake_file} t-libunwind-elf ia64/t-linux-libunwind"
++		else
++			# No libgcc_s to pull in libunwind: put the unwinder
++			# itself into libgcc.a.
++			tmake_file="${tmake_file} ia64/t-linux-static-unwind"
++		fi
+ 	else
+ 		tmake_file="${tmake_file} ia64/t-linux t-libunwind"
+ 	fi

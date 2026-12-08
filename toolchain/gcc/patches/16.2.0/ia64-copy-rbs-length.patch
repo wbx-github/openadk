@@ -1,0 +1,46 @@
+diff -Nru a/libgcc/config/ia64/linux-unwind.h b/libgcc/config/ia64/linux-unwind.h
+--- a/libgcc/config/ia64/linux-unwind.h	2026-12-08 00:00:00.000000000 +0000
++++ b/libgcc/config/ia64/linux-unwind.h	2026-12-08 00:00:00.000000000 +0000
+@@ -93,7 +93,7 @@
+ 				      (unsigned long *) context->bsp);
+ 	  bspstore = (unsigned long)
+ 	    ia64_rse_skip_regs (ar_bsp, -ndirty);
+-	  ia64_copy_rbs (context, bspstore, alt_bspstore, loadrs,
++	  ia64_copy_rbs (context, bspstore, alt_bspstore, ndirty,
+ 			 sc->sc_ar_rnat);
+ 	}
+ 
+@@ -180,7 +180,7 @@
+ 	  ndirty = ia64_rse_num_regs ((unsigned long *) alt_bspstore,
+ 				      (unsigned long *) context->bsp);
+ 	  bspstore = (unsigned long) ia64_rse_skip_regs (ar_bsp, -ndirty);
+-	  ia64_copy_rbs (context, bspstore, alt_bspstore, loadrs,
++	  ia64_copy_rbs (context, bspstore, alt_bspstore, ndirty,
+ 			 sc->sc_ar_rnat);
+ 	}
+ 
+--- a/libgcc/config/ia64/unwind-ia64.c	2026-12-08 00:00:00.000000000 +0000
++++ b/libgcc/config/ia64/unwind-ia64.c	2026-12-08 00:00:00.000000000 +0000
+@@ -1491,8 +1491,8 @@
+ }
+ 
+ 
+-/* Copy register backing store from SRC to DST, LEN words
+-   (which include both saved registers and nat collections).
++/* Copy register backing store from SRC to DST, LEN registers
++   (not counting the nat collections, of either).
+    DST_RNAT is a partial nat collection for DST.  SRC and DST
+    don't have to be equal modulo 64 slots, so it cannot be
+    done with a simple memcpy as the nat collections will be
+@@ -1549,8 +1549,10 @@
+         count = len;
+       memcpy ((char *) dst, (char *) src, count);
+       dst += count;
++      /* Skip the nat collection of SRC: it is no register, and LEN
++	 is unsigned, so it must not wrap when the copy ends before.  */
+       src += count + 8;
+-      len -= count + 8;
++      len -= count;
+       dst_rnat |= (src_rnat >> shift2);
+     }
+   if ((dst & 0x1f8) == 0x1f8)
