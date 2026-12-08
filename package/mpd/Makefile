@@ -4,9 +4,9 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		mpd
-PKG_VERSION:=		0.24.18
+PKG_VERSION:=		0.25.1
 PKG_RELEASE:=		1
-PKG_HASH:=		afe8fddbdbefc7b3e7ee721fd0dd4e2276f29e40fe7e3c573daf5123b444578f
+PKG_HASH:=		ff0fb99856ba4815aa0d311709b546fb2f6a2a81b10a06a1504f42679d90ddc1
 PKG_DESCR:=		music player daemon
 PKG_SECTION:=		mm/audio
 PKG_DEPENDS:=		libmpdclient libncurses libexpat libsqlite libfmt libxcb
@@ -16,10 +16,10 @@ PKG_BUILDDEP+=		libXau libXdmcp zlib
 PKG_FDEPENDS:=		libmpdclient
 PKG_NEEDS:=		threads c++ iconv data
 PKG_URL:=		http://www.musicpd.org/
-PKG_SITES:=		http://www.musicpd.org/download/mpd/0.24/
+PKG_SITES:=		http://www.musicpd.org/download/mpd/0.25/
 
 PKG_FLAVOURS_MPD:=	WITH_ALSA WITH_AO WITH_MP3 WITH_MP4
-PKG_FLAVOURS_MPD+=	WITH_OGG WITH_FLAC WITH_WAV WITH_MMS WITH_FFMPEG
+PKG_FLAVOURS_MPD+=	WITH_OGG WITH_FLAC WITH_WAV WITH_FFMPEG
 PKG_FLAVOURS_MPD+=	WITH_SHOUT WITH_CURL WITH_SAMPLERATE WITH_HTTPD
 PKG_FLAVOURS_MPD+=	WITH_SNDFILE WITH_OPUS WITH_AVAHI WITH_NFS
 
@@ -64,12 +64,6 @@ PKGFS_WITH_WAV:=	libaudiofile
 PKGFB_WITH_WAV:=	libaudiofile
 ifeq ($(ADK_PACKAGE_MPD_WITH_WAV),y)
 PKG_FDEPENDS+=		libaudiofile
-endif
-PKGFD_WITH_MMS:=	enable MMS support
-PKGFS_WITH_MMS:=	libmms
-PKGFB_WITH_MMS:=	libmms
-ifeq ($(ADK_PACKAGE_MPD_WITH_MMS),y)
-PKG_FDEPENDS+=		libmms
 endif
 PKGFD_WITH_FFMPEG:=	enable FFMPEG support
 PKGFS_WITH_FFMPEG:=	libffmpeg
@@ -218,12 +212,6 @@ ifneq ($(ADK_PACKAGE_MPD_WITH_CURL),)
 MESON_FLAGS+=	-Dcurl=enabled
 else
 MESON_FLAGS+=	-Dcurl=disabled
-endif
-
-ifneq ($(ADK_PACKAGE_MPD_WITH_MMS),)
-MESON_FLAGS+=	-Dmms=enabled
-else
-MESON_FLAGS+=	-Dmms=disabled
 endif
 
 ifneq ($(ADK_PACKAGE_MPD_WITH_FFMPEG),)
