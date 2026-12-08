@@ -10,5 +10,6 @@ config ADK_TARGET_CMDLINE
 	default "metag_da.console_poll=1" if ADK_TARGET_SYSTEM_QEMU_METAG
 	default "earlyprintk=uart8250-32bit,0x99600000" if ADK_TARGET_SYSTEM_ANDES_AG101P
 	default "earlycon noiotrap" if ADK_TARGET_SYSTEM_NUMATO_MIMASV2
+	default "powersave=off nohz=off" if ADK_TARGET_SYSTEM_QEMU_PPC64
 	default ""
 
