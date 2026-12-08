@@ -4,9 +4,9 @@
 include ${ADK_TOPDIR}/rules.mk
 
 PKG_NAME:=		speex
-PKG_VERSION:=		1.2rc1
-PKG_RELEASE:=		3
-PKG_HASH:=		342f30dc57bd4a6dad41398365baaa690429660b10d866b7d508e8f1179cb7a6
+PKG_VERSION:=		1.2.0
+PKG_RELEASE:=		0
+PKG_HASH:=		eaae8af0ac742dc7d542c9439ac72f1f385ce838392dc849cae4536af9210094
 PKG_DESCR:=		open source patent-free speech compression codec
 PKG_SECTION:=		libs/audio
 PKG_URL:=		http://speex.org/
@@ -20,7 +20,6 @@ include ${ADK_TOPDIR}/mk/package.mk
 
 $(eval $(call PKG_template,LIBSPEEX,libspeex,${PKG_VERSION}-${PKG_RELEASE},${PKG_DEPENDS},${PKG_DESCR},${PKG_SECTION},${PKG_OPTS}))
 
-AUTOTOOL_STYLE:=	autoreconf
 CONFIGURE_ARGS+=	--without-ogg --disable-oggtest --enable-fixed-point
 XAKE_FLAGS+=		bin_PROGRAMS=""
 
