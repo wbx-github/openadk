@@ -22,8 +22,12 @@ include $(ADK_TOPDIR)/mk/package.mk
 $(eval $(call PKG_template,LIBFMT,libfmt,$(PKG_VERSION)-$(PKG_RELEASE),$(PKG_DEPENDS),$(PKG_DESCR),$(PKG_SECTION),$(PKG_OPTS)))
 
 CONFIG_STYLE:=		cmake
-CMAKE_FLAGS+=		-DFMT_DOC=OFF -DFMT_INSTALL=ON -DFMT_TEST=OFF
+CMAKE_FLAGS+=		-DFMT_DOC=OFF -DFMT_INSTALL=ON -DFMT_TEST=OFF \
+			-DBUILD_SHARED_LIBS=ON
 
 libfmt-install:
+	$(INSTALL_DIR) $(IDIR_LIBFMT)/usr/lib
+	$(CP) $(WRKINST)/usr/lib/libfmt.so.* \
+		$(IDIR_LIBFMT)/usr/lib
 
 include $(ADK_TOPDIR)/mk/pkg-bottom.mk
