@@ -4,9 +4,9 @@
 include ${ADK_TOPDIR}/rules.mk
 
 PKG_NAME:=		python3
-PKG_VERSION:=		3.15.2
+PKG_VERSION:=		3.15.3
 PKG_RELEASE:=		1
-PKG_HASH:=		8b5536d280142ecf6cdfe15d12a21ba1c65e300bbf7b28a8d0cdb849575797de
+PKG_HASH:=		56662f9aa410e0477977b21dcda5f81884e5e0083c915e7259d2f4ccde4fb1a8
 PKG_DESCR:=		python scripting language
 PKG_SECTION:=		dev/lang
 PKG_DEPENDS:=		libffi zlib libexpat
