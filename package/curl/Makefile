@@ -4,9 +4,9 @@
 include ${ADK_TOPDIR}/rules.mk
 
 PKG_NAME:=		curl
-PKG_VERSION:=		8.23.0
+PKG_VERSION:=		8.24.0
 PKG_RELEASE:=		1
-PKG_HASH:=		8dadd7d2536a314f982ad05a651b713f426bf7d02cc2c76cffb9796f2218e6c5
+PKG_HASH:=		fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174
 PKG_DESCR:=		client-side url transfer tool
 PKG_SECTION:=		net/http
 PKG_BUILDDEP:=		zlib
@@ -82,9 +82,6 @@ CONFIGURE_ARGS+=	--enable-cookies \
 			--enable-http \
 			--enable-proxy \
 			--disable-ftp \
-			--disable-curldebug \
-			--disable-ntlm \
-			--disable-ntlm-wb \
 			--disable-symbol-hiding \
 			--disable-ares \
 			--disable-dict \
@@ -99,9 +96,7 @@ CONFIGURE_ARGS+=	--enable-cookies \
 			--disable-verbose \
 			--without-libssh2 \
 			--without-libpsl \
-			--without-librtmp \
 			--with-ca-path="/etc/ssl/certs" \
-			--with-random="/dev/urandom" \
 			--without-ca-bundle
 
 ifneq (${ADK_PACKAGE_LIBCURL_WITH_IPV6},)
