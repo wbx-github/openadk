@@ -4,9 +4,9 @@
 include ${ADK_TOPDIR}/rules.mk
 
 PKG_NAME:=		perl
-PKG_VERSION:=		5.40.2
+PKG_VERSION:=		5.44.0
 PKG_RELEASE:=		1
-PKG_HASH:=		0551c717458e703ef7972307ab19385edfa231198d88998df74e12226abf563b
+PKG_HASH:=		505cf43912e9480495c344c70260452e32aa2a73c546a026b3f100053b23ce91
 PKG_DESCR:=		perl interpreter
 PKG_SECTION:=		dev/lang
 PKG_NEEDS:=		threads
@@ -14,7 +14,7 @@ PKG_URL:=		http://www.perl.org/
 PKG_SITES:=		http://www.cpan.org/src/
 PKG_NOPARALLEL:=	1
 
-PC_VERSION:=		1.6.2
+PC_VERSION:=		1.6.5
 PC_SITE:=		https://github.com/arsv/perl-cross/releases/download/$(PC_VERSION)
 
 include ${ADK_TOPDIR}/mk/host.mk
