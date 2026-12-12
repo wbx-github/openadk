@@ -4,9 +4,9 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		tmux
-PKG_VERSION:=		3.8
+PKG_VERSION:=		3.8a
 PKG_RELEASE:=		1
-PKG_HASH:=		e79c699c7e949dccd0a4a125e17b8d1261e311b16979dbc8eb34542f3966d82e
+PKG_HASH:=		fabf29af2d69e2760f3d07aed912f281907290a25ec4459e31e4b8cff154d0c9
 PKG_DESCR:=		terminal multiplexer
 PKG_SECTION:=		sys/utils
 PKG_BUILDDEP:=		libevent ncurses
