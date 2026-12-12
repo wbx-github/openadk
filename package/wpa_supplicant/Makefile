@@ -4,9 +4,9 @@
 include ${ADK_TOPDIR}/rules.mk
 
 PKG_NAME:=		wpa_supplicant
-PKG_VERSION:=		2.12
+PKG_VERSION:=		2.12.2
 PKG_RELEASE:=		1
-PKG_HASH:=		08e23937e16d0155e55cab2b51f51fbe10d80a1aa91c4e15442645059b737ef6
+PKG_HASH:=		69355cba5418b1beefbb0ab1dee8516ad863b19abab942b22535b6cd113012c5
 PKG_DESCR:=		wpa supplicant
 PKG_SECTION:=		net/wifi
 PKG_DEPENDS:=		libnl
