@@ -4,12 +4,12 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		ltp
-PKG_VERSION:=		20260130
+PKG_VERSION:=		20260930
 PKG_RELEASE:=		1
 PKG_DESCR:=		linux test project
-PKG_HASH:=		5effc9d3eb3f5cd45d47e8ac3d78f59cb8f3f73c8598a2f182ef5b40ddfff311
+PKG_HASH:=		b9837481134fa6eabce91c2fba57d96695f81360468f83e11e6982584ad4d29d
 PKG_DEPENDS:=		bash mke2fs mkfs shadow libtirpc libaio
-PKG_DEPENDS+=		kmod dosfstools
+PKG_DEPENDS+=		kmod dosfstools python3
 PKG_BUILDDEP+=		libtirpc libaio
 PKG_KDEPENDS:=		coredump bsd-process-acct ikconfig-proc cgroups
 PKG_KDEPENDS+=		user-ns net-ns time-ns bpf-syscall blk-dev-loop watch-queue
