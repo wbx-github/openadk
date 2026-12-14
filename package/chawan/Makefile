@@ -28,7 +28,11 @@ else
 ifeq ($(ADK_TARGET_ARCH),ppc)
 ARCH=			powerpc
 else
+ifeq ($(ADK_TARGET_ARCH),x86)
+ARCH=			i386
+else
 ARCH=			$(ADK_TARGET_ARCH)
+endif
 endif
 endif
 
