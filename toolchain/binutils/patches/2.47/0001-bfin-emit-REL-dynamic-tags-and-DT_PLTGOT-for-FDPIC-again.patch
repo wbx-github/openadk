@@ -1,0 +1,61 @@
+From ee1a80bdc08e03f4bea8dfd190dce603161b4dcb Mon Sep 17 00:00:00 2001
+From: Waldemar Brodkorb <wbx@openadk.org>
+Date: Mon, 14 Dec 2026 04:44:36 +0100
+Subject: [PATCH] bfin: emit REL dynamic tags and DT_PLTGOT for FDPIC again
+
+Blackfin FDPIC uses REL dynamic relocations (.rel.dyn, .rel.plt), but
+the target sets elf_backend_default_use_rela_p, and
+elf_backend_rela_plts_and_copies_p defaults to it.  Since
+elf32_bfinfdpic_late_size_sections hands the dynamic tags to
+_bfd_elf_add_dynamic_tags, every FDPIC output got DT_RELA = 0,
+DT_RELASZ = 0, DT_RELAENT = 12 and DT_PLTREL = DT_RELA instead of
+DT_REL/DT_RELSZ/DT_RELENT and DT_PLTREL = DT_REL.  The dynamic loader
+then sees no relocations at all; with uClibc-ng the dynamic linker does
+not even relocate itself and init dies with SIGILL.
+
+Also restore DT_PLTGOT for objects that have a GOT but no PLT (such as
+ld-uClibc.so), and only emit the DT_REL tags when there are dynamic
+relocations, as the backend did before the switch to
+_bfd_elf_add_dynamic_tags.
+
+	* elf32-bfin.c (elf32_bfinfdpic_late_size_sections): Set
+	dt_pltgot_required when there is a GOT.  Only request
+	DT_REL tags when .rel.got is non-empty.
+	(elf_backend_rela_plts_and_copies_p): Define to 0 for FDPIC.
+---
+ bfd/elf32-bfin.c | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/bfd/elf32-bfin.c b/bfd/elf32-bfin.c
+index 8be69ea..c0444ba 100644
+--- a/bfd/elf32-bfin.c
++++ b/bfd/elf32-bfin.c
+@@ -4087,7 +4087,13 @@ elf32_bfinfdpic_late_size_sections (struct bfd_link_info *info)
+   if (s && s->size == 0)
+     s->flags |= SEC_EXCLUDE;
+ 
+-  return _bfd_elf_add_dynamic_tags (info, true);
++  /* The FDPIC loader finds the GOT through DT_PLTGOT, so emit it
++     whenever there is a GOT, not only when there is a PLT.  */
++  if (bfinfdpic_got_section (info)->size)
++    htab->dt_pltgot_required = true;
++
++  return _bfd_elf_add_dynamic_tags
++    (info, bfinfdpic_gotrel_section (info)->size != 0);
+ }
+ 
+ static bool
+@@ -5513,6 +5519,10 @@ struct bfd_elf_special_section const elf32_bfin_special_sections[] =
+ /* We use REL for dynamic relocations only.  */
+ #undef elf_backend_default_use_rela_p
+ #define elf_backend_default_use_rela_p	1
++/* ... so _bfd_elf_add_dynamic_tags must emit DT_REL, DT_RELSZ, DT_RELENT
++   and DT_PLTREL = DT_REL rather than follow default_use_rela_p.  */
++#undef elf_backend_rela_plts_and_copies_p
++#define elf_backend_rela_plts_and_copies_p 0
+ 
+ #undef elf_backend_omit_section_dynsym
+ #define elf_backend_omit_section_dynsym _bfinfdpic_link_omit_section_dynsym
+-- 
+2.43.0
+
