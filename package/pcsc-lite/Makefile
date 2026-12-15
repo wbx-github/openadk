@@ -4,9 +4,9 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		pcsc-lite
-PKG_VERSION:=		2.4.1
+PKG_VERSION:=		2.5.5
 PKG_RELEASE:=		1
-PKG_HASH:=		afd3ba68c8000d2be048dc292df99a9812df9ad2efaf0a366eea22ac1faa19a7
+PKG_HASH:=		388142b5908763afacbe8fff25f50f025c30a45697e1314e0a113f2e7e6eee4d
 PKG_DESCR:=		middleware for smartcards
 PKG_SECTION:=		app/crypto
 PKG_DEPENDS:=		libusb libusb-compat
@@ -35,7 +35,7 @@ pcsc-lite-install:
 	$(INSTALL_DIR) $(IDIR_PCSC_LITE)/usr/lib
 	$(INSTALL_BIN) $(WRKINST)/usr/sbin/pcscd \
 		$(IDIR_PCSC_LITE)/usr/sbin
-	$(CP) $(WRKINST)/usr/lib/libpcsclite.so* \
+	$(CP) $(WRKINST)/usr/lib/libpcsclite*.so* \
 		$(IDIR_PCSC_LITE)/usr/lib
 
 include ${ADK_TOPDIR}/mk/pkg-bottom.mk

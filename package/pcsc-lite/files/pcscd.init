@@ -11,7 +11,7 @@ autostart)
 	exec sh $0 start
 	;;
 start)
-	/usr/sbin/pcscd -f &
+	/usr/sbin/pcscd
   	;;
 stop)
 	kill $(pgrep -f /usr/sbin/pcscd)
