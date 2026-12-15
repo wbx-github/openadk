@@ -4,9 +4,9 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		mupdf
-PKG_VERSION:=		1.28.5
+PKG_VERSION:=		1.28.7
 PKG_RELEASE:=		1
-PKG_HASH:=		98a5c10cda20c3992cdf76ff6b2a1149c32bd79cc796d3f703230b1185b7e934
+PKG_HASH:=		4052527c5064dc15033f8c2d842665afd409be520c9f52945ef703e5dec9d3ea
 PKG_DESCR:=		pdf reader
 PKG_SECTION:=		x11/apps
 PKG_DEPENDS:=		brotli openjpeg jbig2dec gumbo-parser fontconfig libjpeg-turbo
