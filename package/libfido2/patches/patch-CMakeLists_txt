@@ -1,0 +1,18 @@
+--- libfido2-1.17.0.orig/CMakeLists.txt	2026-12-15 01:24:14.866819706 +0100
++++ libfido2-1.17.0/CMakeLists.txt	2026-12-15 01:24:14.889668561 +0100
+@@ -300,7 +300,6 @@
+ 
+ 	add_compile_options(-Wall)
+ 	add_compile_options(-Wextra)
+-	add_compile_options(-Werror)
+ 	add_compile_options(-Wshadow)
+ 	add_compile_options(-Wcast-qual)
+ 	add_compile_options(-Wwrite-strings)
+@@ -308,7 +307,6 @@
+ 	add_compile_options(-Wbad-function-cast)
+ 	add_compile_options(-Wimplicit-fallthrough)
+ 	add_compile_options(-pedantic)
+-	add_compile_options(-pedantic-errors)
+ 
+ 	set(EXTRA_CFLAGS "-Wconversion -Wsign-conversion")
+ 
