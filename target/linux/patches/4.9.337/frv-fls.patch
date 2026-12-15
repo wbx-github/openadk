@@ -1,0 +1,17 @@
+# frv: __fls() must return the index of the most significant set bit.
+# The scan instruction yields the number of leading zero bits, which is
+# why fls(), __ffs() and __ilog2_u32() use 32 - bit or 31 - bit.  __fls()
+# returned the raw scan result, so fib_insert_node() created tnodes at
+# the wrong position and the next inflate() hit
+# "kernel BUG at net/ipv4/fib_trie.c:433!" while bringing up lo.
+--- a/arch/frv/include/asm/bitops.h
++++ b/arch/frv/include/asm/bitops.h
+@@ -265,7 +265,7 @@
+ {
+ 	unsigned long bit;
+ 	asm("scan %1,gr0,%0" : "=r"(bit) : "r"(word));
+-	return bit;
++	return 31 - bit;
+ }
+ 
+ /*
