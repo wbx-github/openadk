@@ -22,10 +22,7 @@ PKGCB_WITH_OPENSSL:=	openssl
 PKGCS_WITH_OPENSSL:=	libopenssl
 PKGCD_WITHOUT_SSL:=	use no ssl
 
-PKG_FLAVOURS_LINKS:=	WITH_FB WITH_DIRECTFB WITH_X
-PKGFD_WITH_DIRECTFB:=	enable DirectFB video output support
-PKGFS_WITH_DIRECTFB:=	directfb
-PKGFB_WITH_DIRECTFB:=	DirectFB
+PKG_FLAVOURS_LINKS:=	WITH_FB WITH_X
 PKGFD_WITH_FB:=		enable framebuffer video output support
 PKGFD_WITH_X:=		enable xorg video output support
 PKGFS_WITH_X:=		libx11
@@ -37,6 +34,7 @@ $(eval $(call PKG_template,LINKS,links,${PKG_VERSION}-${PKG_RELEASE},${PKG_DEPEN
 
 CONFIGURE_ARGS+=	--without-libevent \
 			--without-svgalib \
+			--without-directfb \
 			--without-libtiff \
 			--without-pmshell \
 			--without-atheos
@@ -51,12 +49,6 @@ ifeq (${ADK_PACKAGE_LINKS_WITH_FB},y)
 CONFIGURE_ARGS+=	--with-fb --enable-graphics
 else
 CONFIGURE_ARGS+=	--without-fb --disable-graphics
-endif
-
-ifeq (${ADK_PACKAGE_LINKS_WITH_DIRECTFB},y)
-CONFIGURE_ARGS+=	--with-directfb --enable-graphics
-else
-CONFIGURE_ARGS+=	--without-directfb --disable-graphics
 endif
 
 ifeq (${ADK_PACKAGE_LINKS_WITH_X},y)
