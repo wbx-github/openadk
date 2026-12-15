@@ -4,13 +4,13 @@
 include ${ADK_TOPDIR}/rules.mk
 
 PKG_NAME:=		opensc
-PKG_VERSION:=		0.24.0
+PKG_VERSION:=		0.27.1
 PKG_RELEASE:=		1
-PKG_HASH:=		24d03c69287291da32a30c4c38a304ad827f56cb85d83619e1f5403ab6480ef8
+PKG_HASH:=		976f4a23eaf3397a1a2c3a7aac80bf971a8c3d829c9a79f06145bfaeeae5eca7
 PKG_DESCR:=		utilities to access smart cards
 PKG_SECTION:=		app/crypto
-PKG_BUILDDEP:=		pcsc-lite readline openssl
-PKG_DEPENDS:=		libopensc pcsc-lite libreadline libopenssl
+PKG_BUILDDEP:=		pcsc-lite readline openssl util-linux
+PKG_DEPENDS:=		libopensc pcsc-lite libreadline libopenssl libmount
 PKG_URL:=		https://github.com/OpenSC/OpenSC/wiki
 PKG_SITES:=		https://github.com/OpenSC/OpenSC/releases/download/$(PKG_VERSION)/
 PKG_LIBNAME:=		libopensc
