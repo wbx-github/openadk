@@ -5,13 +5,13 @@ include ${ADK_TOPDIR}/rules.mk
 
 PKG_NAME:=		openssh
 PKG_VERSION:=		10.6p2
-PKG_RELEASE:=		1
+PKG_RELEASE:=		3
 PKG_HASH:=		9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29d5b
 PKG_DESCR:=		secure shell implementation
 PKG_SECTION:=		net/security
-PKG_BUILDDEP:=		zlib openssl
+PKG_BUILDDEP:=		zlib openssl libfido2
 PKG_BUILDDEP_GLIBC:=	libxcrypt
-PKG_DEPENDS:=		zlib libopenssl
+PKG_DEPENDS:=		zlib libopenssl libfido2
 PKG_NEEDS:=		threads
 PKG_URL:=		http://www.openssh.com/
 PKG_SITES:=		http://ftp.openbsd.org/pub/OpenBSD/OpenSSH/portable/
@@ -80,6 +80,7 @@ CONFIGURE_ARGS+=	--disable-strip \
 			--without-rpath \
 			--without-pam \
 			--without-zlib-version-check \
+			--with-security-key-builtin \
 			--sysconfdir=/etc/ssh \
 			--with-privsep-user=sshd \
 			--with-privsep-path=/var/run/sshd \
@@ -102,6 +103,8 @@ openssh-server-install:
 	${INSTALL_BIN} ${WRKINST}/usr/libexec/sshd-session \
 		${IDIR_OPENSSH_SERVER}/usr/libexec
 	${INSTALL_BIN} ${WRKINST}/usr/libexec/sshd-auth \
+		${IDIR_OPENSSH_SERVER}/usr/libexec
+	${INSTALL_BIN} ${WRKINST}/usr/libexec/ssh-sk-helper \
 		${IDIR_OPENSSH_SERVER}/usr/libexec
 	# ssh pubkey
 	test -z $(ADK_RUNTIME_SSH_PUBKEY) || ( \

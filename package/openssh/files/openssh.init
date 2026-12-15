@@ -16,18 +16,6 @@ autostart)
 	exec sh $0 start
 	;;
 start)
-	if [[ ! -s /etc/ssh/ssh_host_rsa_key ]]; then
-		mkdir -p /etc/ssh
-		if [[ ! -x /usr/bin/ssh-keygen ]]; then
-			echo "openssh not starting: SSH private key missing"
-			exit 0
-		fi
-		echo "openssh: generating SSH private key (RSA)"
-		/usr/bin/ssh-keygen -N '' -t rsa -f /etc/ssh/ssh_host_rsa_key
-		rv=$?
-		echo openssh: key generation exited with code $rv
-		[[ $rv = 0 && -s /etc/ssh/ssh_host_rsa_key ]] || exit 1
-	fi
 	if [[ ! -s /etc/ssh/ssh_host_ecdsa_key ]]; then
 		mkdir -p /etc/ssh
 		if [[ ! -x /usr/bin/ssh-keygen ]]; then
