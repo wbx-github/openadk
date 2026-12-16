@@ -4,9 +4,9 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		dropbear
-PKG_VERSION:=		2026.92
+PKG_VERSION:=		2026.95
 PKG_RELEASE:=		1
-PKG_HASH:=		91dcb5234de8dea68dd82c55411c9fc986b457ab58372a780ee8a870419c2f7e
+PKG_HASH:=		931b8ed5e8f5493951af656bf0e52164e7cc49a073f8942fabb580472680ad36
 PKG_DESCR:=		ssh server/client designed for embedded systems
 PKG_SECTION:=		net/security
 PKG_URL:=		http://matt.ucc.asn.au/dropbear/
