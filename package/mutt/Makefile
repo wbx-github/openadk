@@ -4,15 +4,15 @@
 include ${ADK_TOPDIR}/rules.mk
 
 PKG_NAME:=		mutt
-PKG_VERSION:=		2.3.2
+PKG_VERSION:=		2.4.3
 PKG_RELEASE:=		1
-PKG_HASH:=		9b4f7a442e41c057774ba7c36fa41aba2edd2e7a12a86031e6ebb113bab2c79e
+PKG_HASH:=		ce9154e3afede622d98b90a22c87d06f32051c930a9afb2b7ef41656c4dbc948
 PKG_DESCR:=		mail client for console
 PKG_SECTION:=		net/mail
 PKG_DEPENDS:=		libncurses
 PKG_BUILDDEP:=		ncurses
 PKG_URL:=		http://www.mutt.org/
-PKG_SITES:=		ftp://ftp.mutt.org/pub/mutt/
+PKG_SITES:=		http://ftp.mutt.org/pub/mutt/
 
 PKG_CHOICES_MUTT:=	WITH_OPENSSL WITHOUT_SSL
 PKGCD_WITH_OPENSSL:=	use openssl for crypto
@@ -31,6 +31,7 @@ CONFIGURE_ARGS+=	--with-homespool="~/Maildir" \
 			--enable-pop \
 			--enable-imap \
 			--enable-smtp \
+			--enable-hcache \
 			--disable-doc
 
 ifeq ($(ADK_PACKAGE_MUTT_WITHOUT_SSL),y)
