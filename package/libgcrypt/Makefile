@@ -4,9 +4,9 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		libgcrypt
-PKG_VERSION:=		1.12.3
+PKG_VERSION:=		1.12.5
 PKG_RELEASE:=		1
-PKG_HASH:=		98d1b0b3202d2b03fa754a35aa3cbbfcf526a3260d8d2ee213748001b1043006
+PKG_HASH:=		e44f3071bd66b6b06b7982af42bef28001984f7ea240f9fa74b575202686cbdd
 PKG_DESCR:=		crypto library
 PKG_SECTION:=		libs/crypto
 PKG_DEPENDS:=		libgpg-error
