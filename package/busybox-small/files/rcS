@@ -5,4 +5,8 @@ if [ -f /proc/sys/kernel/printk ];then
 	echo 0 > /proc/sys/kernel/printk
 fi
 echo "System initialization ..."
-/bin/sh
+if [ -f /etc/init.d/adktest ]; then
+  /etc/init.d/adktest start
+else
+  /bin/sh
+fi
