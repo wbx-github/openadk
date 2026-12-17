@@ -1,0 +1,65 @@
+cris: mark CRIS v10 TLS code as keeping r6
+
+With TLS, CRIS v10 code keeps r6 for the thread pointer.  Pass --tp-r6
+to gas then, so that ld refuses to link it with code from a compiler
+that may use r6, and require the option in the TLS assembler test.
+
+diff --git a/gcc/config/cris/linux.h b/gcc/config/cris/linux.h
+index 78fa8f86a070..6972e6972dc6 100644
+--- a/gcc/config/cris/linux.h
++++ b/gcc/config/cris/linux.h
+@@ -73,17 +73,27 @@ along with GCC; see the file COPYING3.  If not see
+ #define CRIS_SUBTARGET_DEFAULT_ARCH 0
+ #endif
+ 
++/* With TLS, CRIS v10 code keeps r6 for the thread pointer: mark it, so
++   that ld refuses to mix it with code that may use r6.  */
++#ifdef HAVE_AS_TLS
++# define CRIS_TP_R6_ASM_SPEC " --tp-r6"
++#else
++# define CRIS_TP_R6_ASM_SPEC ""
++#endif
++
+ #undef CRIS_ASM_SUBTARGET_SPEC
+ #if TARGET_CPU_DEFAULT == 32
+ # define CRIS_ASM_SUBTARGET_SPEC \
+  "--em=criself \
+   %{!march=*:%{!mcpu=*:--march=v32}} \
++  %{march=v10|mcpu=v10:" CRIS_TP_R6_ASM_SPEC "} \
+   %{!fleading-underscore:--no-underscore}\
+   %{" FPIE_OR_FPIC_SPEC ": --pic}"
+ #else
+ # define CRIS_ASM_SUBTARGET_SPEC \
+  "--em=criself \
+-  %{!march=*:%{!mcpu=*:--march=v10}} \
++  %{!march=*:%{!mcpu=*:--march=v10" CRIS_TP_R6_ASM_SPEC "}} \
++  %{march=v10|mcpu=v10:" CRIS_TP_R6_ASM_SPEC "} \
+   %{!fleading-underscore:--no-underscore}\
+   %{" FPIE_OR_FPIC_SPEC ": --pic}"
+ #endif
+diff --git a/gcc/configure b/gcc/configure
+index 53c27dba58ea..cc41c77560ee 100755
+--- a/gcc/configure
++++ b/gcc/configure
+@@ -24801,7 +24801,7 @@ x:      .long   25
+ 	nop'
+ 	tls_first_major=2
+ 	tls_first_minor=20
+-	tls_as_opt=--fatal-warnings
++	tls_as_opt='--fatal-warnings --tp-r6'
+ 	;;
+   frv*-*-*)
+     conftest_s='
+diff --git a/gcc/configure.ac b/gcc/configure.ac
+index c3efabc2e5e9..3fbfe97454e2 100644
+--- a/gcc/configure.ac
++++ b/gcc/configure.ac
+@@ -3509,7 +3509,7 @@ x:      .long   25
+ 	nop'
+ 	tls_first_major=2
+ 	tls_first_minor=20
+-	tls_as_opt=--fatal-warnings
++	tls_as_opt='--fatal-warnings --tp-r6'
+ 	;;
+   frv*-*-*)
+     conftest_s='

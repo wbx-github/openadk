@@ -1,0 +1,126 @@
+cris: mark code that keeps r6 for the thread pointer
+
+CRIS v10 has no register for the thread pointer, so gcc reserves r6
+for it when TLS is enabled.  Code from a compiler that does not may
+hold its own value in r6 while it calls into the C library, which then
+reads a wrong thread pointer.  gas sets the new EF_CRIS_TP_R6 with
+--tp-r6, and ld refuses to link code with and without the flag
+together; objects without code do not count.
+
+diff --git a/bfd/elf32-cris.c b/bfd/elf32-cris.c
+--- a/bfd/elf32-cris.c
++++ b/bfd/elf32-cris.c
+@@ -3888,6 +3888,8 @@ cris_elf_print_private_bfd_data (bfd *abfd, void * ptr)
+   if ((elf_elfheader (abfd)->e_flags & EF_CRIS_VARIANT_MASK)
+       == EF_CRIS_VARIANT_V32)
+     fprintf (file, _(" [v32]"));
++  if (elf_elfheader (abfd)->e_flags & EF_CRIS_TP_R6)
++    fprintf (file, _(" [r6 is the thread pointer]"));
+ 
+   fputc ('\n', file);
+   return true;
+@@ -3938,6 +3940,38 @@ cris_elf_merge_private_bfd_data (bfd *ibfd, struct bfd_link_info *info)
+       return false;
+     }
+ 
++  /* Code that may use r6 must not meet code that keeps the thread
++     pointer there.  Objects without code do not matter; the first one
++     with code decides.  */
++  {
++    static bfd *tp_decided_for;
++    static bool tp_r6;
++    bool in_tp_r6 = (elf_elfheader (ibfd)->e_flags & EF_CRIS_TP_R6) != 0;
++    asection *sec;
++
++    for (sec = ibfd->sections; sec != NULL; sec = sec->next)
++      if ((sec->flags & SEC_CODE) != 0 && sec->size != 0)
++	break;
++    if (sec != NULL && tp_decided_for != obfd)
++      {
++	tp_decided_for = obfd;
++	tp_r6 = in_tp_r6;
++      }
++    else if (sec != NULL && in_tp_r6 != tp_r6)
++      {
++	_bfd_error_handler
++	  (in_tp_r6
++	   ? _("%pB: keeps r6 for the thread pointer, but code linked "
++	       "before it may change r6")
++	   : _("%pB: may change r6, which holds the thread pointer of "
++	       "code linked before it"), ibfd);
++	bfd_set_error (bfd_error_bad_value);
++	return false;
++      }
++    if (tp_r6)
++      elf_elfheader (obfd)->e_flags |= EF_CRIS_TP_R6;
++  }
++
+   omach = bfd_get_mach (obfd);
+ 
+   if (imach != omach)
+diff --git a/gas/config/tc-cris.c b/gas/config/tc-cris.c
+--- a/gas/config/tc-cris.c
++++ b/gas/config/tc-cris.c
+@@ -27,6 +27,9 @@
+ #include "subsegs.h"
+ #include "opcode/cris.h"
+ #include "dwarf2dbg.h"
++#ifdef OBJ_ELF
++#include "elf/cris.h"
++#endif
+ 
+ /* Conventions used here:
+    Generally speaking, pointers to binutils types such as "fragS" and
+@@ -413,6 +416,9 @@ const relax_typeS md_cris_relax_table[] =
+ #undef BDAP_WF
+ #undef BDAP_WB
+ 
++/* The code keeps r6 for the thread pointer; marked in e_flags.  */
++static bool tp_r6 = false;
++
+ /* Target-specific multicharacter options, not const-declared.  */
+ const struct option md_longopts[] =
+ {
+@@ -428,6 +434,8 @@ const struct option md_longopts[] =
+   {"no-mul-bug-abort", no_argument, NULL, OPTION_MULBUG_ABORT_OFF},
+ #define OPTION_ARCH (OPTION_MULBUG_ABORT_OFF + 1)
+   {"march", required_argument, NULL, OPTION_ARCH},
++#define OPTION_TP_R6 (OPTION_ARCH + 1)
++  {"tp-r6", no_argument, NULL, OPTION_TP_R6},
+   {NULL, no_argument, NULL, 0}
+ };
+ 
+@@ -1188,6 +1196,11 @@ md_begin (void)
+ {
+   int i = 0;
+ 
++#ifdef OBJ_ELF
++  if (tp_r6 && OUTPUT_FLAVOR == bfd_target_elf_flavour)
++    elf_elfheader (stdoutput)->e_flags |= EF_CRIS_TP_R6;
++#endif
++
+   /* Set up a hash table for the instructions.  */
+   op_hash = str_htab_create ();
+ 
+@@ -3867,6 +3880,10 @@ md_parse_option (int arg, const char *argp ATTRIBUTE_UNUSED)
+       err_for_dangerous_mul_placement = 1;
+       break;
+ 
++    case OPTION_TP_R6:
++      tp_r6 = true;
++      break;
++
+     default:
+       return 0;
+     }
+diff --git a/include/elf/cris.h b/include/elf/cris.h
+--- a/include/elf/cris.h
++++ b/include/elf/cris.h
+@@ -190,4 +190,7 @@ END_RELOC_NUMBERS (R_CRIS_max)
+ /* Variant 2; contains object compatible with v32 and v10.  */
+ #define EF_CRIS_VARIANT_COMMON_V10_V32	0x00000004
+ 
++/* The code keeps r6 for the thread pointer (CRIS v10 with TLS).  */
++#define EF_CRIS_TP_R6			0x00000010
++
+ #endif /* _ELF_CRIS_H */
