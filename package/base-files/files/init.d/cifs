@@ -11,10 +11,12 @@ start)
 	if [ $? -eq 0 ]; then
 		grep cifs /proc/filesystems >/dev/null 2>&1
 		if [ $? -eq 0 ]; then
-			mntpoints=$(grep -v "^#" /etc/fstab| grep cifs|awk '{ print $2 }')
-			for mntpoint in $mntpoints; do
-				mkdir -p $mntpoint
-			done
+			# no grep|awk pipeline: each process costs a full
+			# binary copy of RAM on no-MMU systems
+			while read dev mntpoint fs rest; do
+				case $dev in ''|\#*) continue ;; esac
+				[ "$fs" = cifs ] && mkdir -p $mntpoint
+			done < /etc/fstab
 			mount -a -t cifs
 		else
 			logger -s -t cifs "No cifs support in kernel"
