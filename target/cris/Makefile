@@ -32,14 +32,8 @@ ifeq ($(ADK_TARGET_FS),initramfs)
 targethelp:
 	@echo 'The kernel file is: $(FW_DIR)/${TARGET_KERNEL}'
 	@echo 'The initramfs image is: ${FW_DIR}/${INITRAMFS}'
-ifeq ($(ADK_TARGET_SYSTEM_QEMU_CRISV10),y)
 	@echo "Start qemu with following command line:"
 	@echo 'qemu-system-cris ${QEMU_ARGS} -kernel $(FW_DIR)/$(TARGET_KERNEL) -initrd ${FW_DIR}/${INITRAMFS}'
-endif
-ifeq ($(ADK_TARGET_SYSTEM_QEMU_CRISV32),y)
-	@echo "Start qemu with following command line:"
-	@echo 'qemu-system-cris32 ${QEMU_ARGS} -kernel $(FW_DIR)/$(TARGET_KERNEL) -initrd ${FW_DIR}/${INITRAMFS}'
-endif
 endif
 
 ifeq ($(ADK_TARGET_FS),initramfsarchive)
@@ -50,14 +44,8 @@ endif
 ifeq ($(ADK_TARGET_FS),initramfspiggyback)
 targethelp:
 	@echo 'The kernel+initramfs file is: $(FW_DIR)/${TARGET_KERNEL}'
-ifeq ($(ADK_TARGET_SYSTEM_QEMU_CRISV10),y)
 	@echo "Start qemu with following command line:"
 	@echo 'qemu-system-cris ${QEMU_ARGS} -kernel $(FW_DIR)/$(TARGET_KERNEL)'
-endif
-ifeq ($(ADK_TARGET_SYSTEM_QEMU_CRISV32),y)
-	@echo "Start qemu with following command line:"
-	@echo 'qemu-system-cris32 ${QEMU_ARGS} -kernel $(FW_DIR)/$(TARGET_KERNEL)'
-endif
 endif
 ifeq ($(ADK_TARGET_FS),nfsroot)
 targethelp:
