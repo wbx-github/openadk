@@ -1,0 +1,58 @@
+diff -Nur gcc-4.4.7.orig/gcc/config/ubicom32/ubicom32.md gcc-4.4.7/gcc/config/ubicom32/ubicom32.md
+--- gcc-4.4.7.orig/gcc/config/ubicom32/ubicom32.md
++++ gcc-4.4.7/gcc/config/ubicom32/ubicom32.md
+@@ -2661,6 +2661,13 @@
+    addc\\t%0, %1, %2
+    addc\\t%0, %2, %1")
+ 
++;; The Z flag of addc and subc is sticky: it is only set if the result
++;; is zero and Z was already set, so that 64-bit compares work with
++;; add.4/addc and sub.4/subc.  Z after a single addc or subc therefore
++;; does not describe its SImode result.  The DImode splitters emit this
++;; pattern after reload as the high half of a 64-bit operation, where the
++;; sticky Z is exactly right, but combine must not use it for a SImode
++;; compare against zero, so only accept it after reload.
+ (define_insn "addsi3_addc_ccwzn"
+   [(set (reg CC_REGNO)
+ 	(compare
+@@ -2676,7 +2683,7 @@
+ 		   (match_dup 2))
+ 	  (ltu:SI (reg:CC CC_REGNO)
+ 		  (const_int 0))))]
+-  "ubicom32_match_cc_mode(insn, CCWZNmode)"
++  "reload_completed && ubicom32_match_cc_mode(insn, CCWZNmode)"
+   "@
+    addc\\t%0, %1, %2
+    addc\\t%0, %2, %1")
+@@ -2690,7 +2697,7 @@
+ 	    (ltu:SI (reg:CC CC_REGNO)
+ 		    (const_int 0)))
+ 	  (const_int 0)))]
+-  "ubicom32_match_cc_mode(insn, CCWZNmode)"
++  "reload_completed && ubicom32_match_cc_mode(insn, CCWZNmode)"
+   "@
+    addc\\t#0, %0, %1
+    addc\\t#0, %1, %0")
+@@ -2916,6 +2923,13 @@
+   ""
+   "subc\\t%0, %1, %2")
+ 
++;; The Z flag of addc and subc is sticky: it is only set if the result
++;; is zero and Z was already set, so that 64-bit compares work with
++;; add.4/addc and sub.4/subc.  Z after a single addc or subc therefore
++;; does not describe its SImode result.  The DImode splitters emit this
++;; pattern after reload as the high half of a 64-bit operation, where the
++;; sticky Z is exactly right, but combine must not use it for a SImode
++;; compare against zero, so only accept it after reload.
+ (define_insn "subsi3_subc_ccwzn"
+   [(set (reg CC_REGNO)
+ 	(compare
+@@ -2931,7 +2945,7 @@
+ 		    (match_dup 2))
+ 	  (gtu:SI (reg:CC CC_REGNO)
+ 		  (const_int 0))))]
+-  "ubicom32_match_cc_mode(insn, CCWZNmode)"
++  "reload_completed && ubicom32_match_cc_mode(insn, CCWZNmode)"
+   "subc\\t%0, %1, %2")
+ 
+ ; We construct a 64-bit add from 32-bit operations.  Note that we use the

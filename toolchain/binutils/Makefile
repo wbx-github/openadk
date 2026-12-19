@@ -32,6 +32,16 @@ ifeq (${ADK_MAKE_PARALLEL},y)
 BINUTILS_MAKEOPTS+=	-j${ADK_MAKE_JOBS}
 endif
 
+# binutils 2.19.1 predates the C99/C23 defaults of current host
+# compilers (gcc >= 14 turns implicit declarations into errors).
+# CFLAGS must also be given on the make command line, otherwise a
+# CFLAGS inherited via MAKEFLAGS overrides it in the subdirectories.
+ifeq ($(ADK_TOOLCHAIN_BINUTILS_UBICOM32),y)
+BINUTILS_ENV+=		CFLAGS='$(HOST_CFLAGS) -std=gnu89'
+BINUTILS_MAKEOPTS+=	CFLAGS='$(HOST_CFLAGS) -std=gnu89'
+BINUTILS_INSTOPTS+=	CFLAGS='$(HOST_CFLAGS) -std=gnu89'
+endif
+
 $(WRKBUILD)/.configured:
 ifeq ($(ADK_TARGET_ARCH_XTENSA),y)
 ifeq ($(ADK_TARGET_ABI),)
@@ -42,7 +52,7 @@ else
 		--strip-components=1 -C $(WRKSRC) binutils
 endif
 endif
-	(cd $(WRKBUILD); PATH='$(HOST_PATH)' \
+	(cd $(WRKBUILD); PATH='$(HOST_PATH)' $(BINUTILS_ENV) \
 		MAKEINFO=true \
 		M4='${STAGING_HOST_DIR}/usr/bin/m4' \
 		$(WRKBUILD)/configure \
@@ -69,7 +79,7 @@ $(WRKBUILD)/.compiled: $(WRKBUILD)/.configured
 	touch $@
 
 $(WRKBUILD)/.installed: $(WRKBUILD)/.compiled
-	PATH='$(HOST_PATH)' $(MAKE) MAKEINFO=true -C $(WRKBUILD) install
+	PATH='$(HOST_PATH)' $(MAKE) ${BINUTILS_INSTOPTS} MAKEINFO=true -C $(WRKBUILD) install
 ifeq ($(ADK_TARGET_ARCH_KVX)$(ADK_TARGET_ARCH_H8300)$(ADK_TARGET_ARCH_NDS32)$(ADK_TARGET_ARCH_SH),y)
 	$(INSTALL_DIR) $(STAGING_TARGET_DIR)/usr/lib/ldscripts
 	$(CP) $(WRKBUILD)/ld/ldscripts/* $(STAGING_TARGET_DIR)/usr/lib/ldscripts/

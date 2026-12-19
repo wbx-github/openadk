@@ -1,0 +1,11 @@
+config ADK_TARGET_SYSTEM_WD_N900_CENTRAL
+	bool "Western Digital N900 Central"
+	select ADK_TARGET_CPU_UBICOM32
+	select ADK_TARGET_WITH_SERIAL
+	select ADK_TARGET_WITH_NET
+	select ADK_TARGET_WITH_NETDEVICE
+	select ADK_TARGET_WITH_BLOCK
+	select ADK_TARGET_WITH_MTD
+	select ADK_TARGET_WITH_PCI
+	help
+	  Western Digital N900 Central

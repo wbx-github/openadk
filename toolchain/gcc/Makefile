@@ -157,7 +157,7 @@ endif
 endif
 
 # very old gcc compiler
-ifeq ($(ADK_TARGET_ARCH_AVR32),y)
+ifeq ($(ADK_TARGET_ARCH_AVR32)$(ADK_TARGET_ARCH_UBICOM32),y)
 GCC_MAKEOPTS+=		CFLAGS="-std=gnu89 -fcommon"
 endif
 

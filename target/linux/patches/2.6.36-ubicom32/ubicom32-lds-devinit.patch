@@ -1,0 +1,17 @@
+diff -Nur a/arch/ubicom32/kernel/vmlinux.lds.S b/arch/ubicom32/kernel/vmlinux.lds.S
+--- a/arch/ubicom32/kernel/vmlinux.lds.S
++++ b/arch/ubicom32/kernel/vmlinux.lds.S
+@@ -215,6 +215,13 @@
+ 		*(__vermagic)		/* Kernel version magic */
+ 		*(__markers_strings)
+ 		*(.rodata1)
++		/* __devinitconst & co. (kept with CONFIG_HOTPLUG) */
++		DEV_KEEP(init.rodata)
++		DEV_KEEP(exit.rodata)
++		CPU_KEEP(init.rodata)
++		CPU_KEEP(exit.rodata)
++		MEM_KEEP(init.rodata)
++		MEM_KEEP(exit.rodata)
+ 		*(.rodata.str1.1)
+ 		*(__tracepoints_strings)
+ 

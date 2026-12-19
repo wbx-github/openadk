@@ -249,7 +249,9 @@ TARGET_LDFLAGS+=	$(TARGET_LDFLAGS_PAGESIZE)
 endif
 
 ifeq ($(ADK_TARGET_LIB_NEWLIB),)
-ifneq ($(ADK_TARGET_BINFMT_ELF)$(ADK_TARGET_WITH_MMU),y)
+# Ubicom32 has an MMU but uses FDPIC; no PIE there (ld 2.19 treats -pie
+# like -shared, which breaks "ld -r" e.g. in busybox)
+ifneq ($(ADK_TARGET_BINFMT_ELF)$(ADK_TARGET_WITH_MMU)$(ADK_TARGET_ARCH_UBICOM32),y)
 ifeq ($(ADK_TARGET_USE_STATIC_LIBS_ONLY)$(ADK_TARGET_USE_STATIC_AND_SHARED_LIBS),y)
 TARGET_CFLAGS+=		-static
 TARGET_CXXFLAGS+=	-static

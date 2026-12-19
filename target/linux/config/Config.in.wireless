@@ -228,6 +228,22 @@ config ADK_LINUX_KERNEL_ATH5K
 	help
 	  Driver for Atheros 5xxx/24xx cards
 
+config ADK_LINUX_KERNEL_ATH9K
+	tristate "Atheros 802.11n wireless driver (ath9k)"
+	select ADK_LINUX_KERNEL_MAC80211_LEDS
+	select ADK_LINUX_KERNEL_MAC80211_RC_MINSTREL
+	select ADK_LINUX_KERNEL_ATH_CARDS
+	select ADK_LINUX_KERNEL_ATH_COMMON
+	select ADK_LINUX_KERNEL_MAC80211
+	depends on ADK_TARGET_WITH_MINIPCI \
+		|| ADK_TARGET_WITH_PCI \
+		|| ADK_TARGET_GENERIC
+	default y if ADK_TARGET_SYSTEM_WD_N900_CENTRAL
+	default n
+	help
+	  Driver for Atheros 802.11n PCI/PCIe cards (AR5008, AR9001,
+	  AR9002 and AR9003 families, e.g. AR9380).
+
 config ADK_LINUX_KERNEL_ATH5K_DEBUG
 	bool "enable debugging info via debugfs"
 	select ADK_DEBUG_MAC80211

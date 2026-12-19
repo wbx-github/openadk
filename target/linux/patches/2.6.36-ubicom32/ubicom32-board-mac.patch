@@ -1,0 +1,142 @@
+diff -Nur a/arch/ubicom32/include/asm/board_mac.h b/arch/ubicom32/include/asm/board_mac.h
+--- a/arch/ubicom32/include/asm/board_mac.h
++++ b/arch/ubicom32/include/asm/board_mac.h
+@@ -0,0 +1,16 @@
++/*
++ * arch/ubicom32/include/asm/board_mac.h
++ *   Board MAC addresses: base address from the "ethaddr=" kernel
++ *   parameter (default: Ubicom's development address), interface n
++ *   gets base + n (eth0, eth1, wlan0, wlan1, ...).
++ *
++ * Licensed under the GNU GPL version 2.
++ */
++#ifndef _ASM_UBICOM32_BOARD_MAC_H
++#define _ASM_UBICOM32_BOARD_MAC_H
++
++#include <linux/types.h>
++
++extern void ubicom32_board_mac(unsigned int idx, u8 *mac);
++
++#endif /* _ASM_UBICOM32_BOARD_MAC_H */
+diff -Nur a/arch/ubicom32/mach-common/Makefile b/arch/ubicom32/mach-common/Makefile
+--- a/arch/ubicom32/mach-common/Makefile
++++ b/arch/ubicom32/mach-common/Makefile
+@@ -79,3 +79,4 @@
+ obj-$(CONFIG_UBICOM32_ADV7180) += adv7180.o
+ obj-$(CONFIG_UBICOM32_VIDEOPASSTHROUGH) += videopassthrough.o
+ obj-$(CONFIG_UBICOM32_AUDIOPASSTHROUGH) += audiopassthrough.o
++obj-y += board_mac.o
+diff -Nur a/arch/ubicom32/mach-common/board_mac.c b/arch/ubicom32/mach-common/board_mac.c
+--- a/arch/ubicom32/mach-common/board_mac.c
++++ b/arch/ubicom32/mach-common/board_mac.c
+@@ -0,0 +1,52 @@
++/*
++ * arch/ubicom32/mach-common/board_mac.c
++ *   Board MAC addresses for devices without per-unit addresses in their
++ *   hardware (Ubicom NA interfaces, PCIe WLAN cards without a valid
++ *   EEPROM address).
++ *
++ *   ethaddr=00:90:a9:12:34:56   eth0 = base, eth1 = base + 1,
++ *                               wlan0 = base + 2, wlan1 = base + 3
++ *
++ * Licensed under the GNU GPL version 2.
++ */
++#include <linux/kernel.h>
++#include <linux/init.h>
++#include <linux/module.h>
++#include <linux/string.h>
++#include <linux/etherdevice.h>
++#include <asm/board_mac.h>
++
++/* Ubicom's default (development) address, as used by the NA driver */
++static u8 board_mac_base[ETH_ALEN] = { 0x00, 0x03, 0x64, 0xf3, 0x6c, 0x09 };
++
++static int __init board_mac_setup(char *str)
++{
++	unsigned int m[ETH_ALEN];
++	int i;
++
++	if (sscanf(str, "%x:%x:%x:%x:%x:%x", &m[0], &m[1], &m[2],
++		   &m[3], &m[4], &m[5]) != ETH_ALEN) {
++		printk(KERN_WARNING "ethaddr: invalid address '%s'\n", str);
++		return 1;
++	}
++	for (i = 0; i < ETH_ALEN; i++)
++		board_mac_base[i] = m[i];
++	if (!is_valid_ether_addr(board_mac_base))
++		printk(KERN_WARNING "ethaddr: '%s' is not a valid unicast address\n", str);
++	return 1;
++}
++__setup("ethaddr=", board_mac_setup);
++
++void ubicom32_board_mac(unsigned int idx, u8 *mac)
++{
++	u32 nic;
++
++	memcpy(mac, board_mac_base, ETH_ALEN);
++	/* add idx to the NIC specific part (lower 24 bits) */
++	nic = (mac[3] << 16) | (mac[4] << 8) | mac[5];
++	nic = (nic + idx) & 0xffffff;
++	mac[3] = nic >> 16;
++	mac[4] = nic >> 8;
++	mac[5] = nic;
++}
++EXPORT_SYMBOL(ubicom32_board_mac);
+diff -Nur a/drivers/net/ubi32_na.c b/drivers/net/ubi32_na.c
+--- a/drivers/net/ubi32_na.c
++++ b/drivers/net/ubi32_na.c
+@@ -43,6 +43,7 @@
+ #include <net/arp.h>
+ #include <net/ndisc.h>
+ #include <asm/devtree.h>
++#include <asm/board_mac.h>
+ #include "../../net/bridge/br_private.h"
+ 
+ #include <net/ubi32_na.h>
+@@ -2969,6 +2970,7 @@
+ 	/*
+ 	 * This just fill in some default Ubicom MAC address
+ 	 */
++	ubicom32_board_mac(interface_num, na_mac_addr[interface_num]);
+ 	memcpy(dev->perm_addr, na_mac_addr[interface_num], ETH_ALEN);
+ 	memcpy(dev->dev_addr, na_mac_addr[interface_num], ETH_ALEN);
+ 	memset(dev->broadcast, 0xff, ETH_ALEN);
+diff -Nur a/drivers/net/wireless/ath/ath9k/hw.c b/drivers/net/wireless/ath/ath9k/hw.c
+--- a/drivers/net/wireless/ath/ath9k/hw.c
++++ b/drivers/net/wireless/ath/ath9k/hw.c
+@@ -17,6 +17,10 @@
+ #include <linux/io.h>
+ #include <linux/slab.h>
+ #include <asm/unaligned.h>
++#ifdef CONFIG_UBICOM32
++#include <linux/etherdevice.h>
++#include <asm/board_mac.h>
++#endif
+ 
+ #include "hw.h"
+ #include "hw-ops.h"
+@@ -451,6 +455,24 @@
+ 		common->macaddr[2 * i] = eeval >> 8;
+ 		common->macaddr[2 * i + 1] = eeval & 0xff;
+ 	}
++#ifdef CONFIG_UBICOM32
++	/*
++	 * WLAN cards on Ubicom boards (e.g. WD My Net N900) often carry only
++	 * a placeholder address in their EEPROM; use the board addresses
++	 * (base + 2, base + 3, ... in probe order, after eth0 and eth1).
++	 */
++	{
++		static const u8 placeholder[ETH_ALEN] = { 1, 2, 3, 4, 5, 6 };
++		static unsigned int next_idx = 2;
++
++		if (sum == 0 || sum == 0xffff * 3 ||
++		    !is_valid_ether_addr(common->macaddr) ||
++		    !memcmp(common->macaddr, placeholder, ETH_ALEN)) {
++			ubicom32_board_mac(next_idx++, common->macaddr);
++			return 0;
++		}
++	}
++#endif
+ 	if (sum == 0 || sum == 0xffff * 3)
+ 		return -EADDRNOTAVAIL;
+ 

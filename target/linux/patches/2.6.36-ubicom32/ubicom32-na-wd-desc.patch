@@ -1,0 +1,30 @@
+diff -Nur a/drivers/net/ubi32_na.c b/drivers/net/ubi32_na.c
+--- a/drivers/net/ubi32_na.c
++++ b/drivers/net/ubi32_na.c
+@@ -629,15 +629,24 @@
+  * The NA descriptor structure.  This structure is common for both transmit and receive.
+  */
+ struct na_desc {
+-	volatile uint8_t status;	/* Status */
+-	volatile int8_t interface_num;	/* Interface number */
++	volatile uint16_t status;	/* Status */
+ 	volatile uint16_t buffer_len;	/* Length of buffer */
+ 	volatile uint32_t buffer;	/* Buffer address */
+ 	volatile uint16_t payload_offs;	/* Offset from the start of the buffer to the payload */
+ 	volatile uint16_t payload_len;	/* Offset from the start of the buffer to the payload */
+ 	volatile uint32_t opaque;	/* Opaque reference used by host OS */
++	volatile uint16_t reserved;	/* Unused by the host OS */
++	volatile int16_t interface_num;	/* Interface number */
+ };
+ 
++/*
++ * The NA firmware of the WD My Net N900 (Ultra SDK used for firmware
++ * 1.07.16) uses this 20 byte descriptor layout (16 bit status, interface
++ * number at offset 18); with the old 16 byte layout every field after the
++ * descriptor arrays (na_int, host_int, ...) is read from the wrong place.
++ */
++
++
+ #define NA_DESC_STATUS_PKT 0x01		/* Descriptor is for packet data (0x01) or metadata (0x00) */
+ #define NA_DESC_STATUS_IPV4_IP_CHECKSUM_VALID 0x02
+ 					/* Descriptor is for packet data where IPv4 header checksum is valid */

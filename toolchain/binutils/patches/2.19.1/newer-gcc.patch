@@ -1,0 +1,30 @@
+diff -Nur binutils-2.19.1.orig/binutils/readelf.c binutils-2.19.1/binutils/readelf.c
+--- binutils-2.19.1.orig/binutils/readelf.c
++++ binutils-2.19.1/binutils/readelf.c
+@@ -165,7 +165,7 @@
+ #include "safe-ctype.h"
+ 
+ char *program_name = "readelf";
+-int do_wide;
++extern int do_wide;
+ static long archive_file_offset;
+ static unsigned long archive_file_size;
+ static unsigned long dynamic_addr;
+diff -Nur binutils-2.19.1.orig/gas/dwarf2dbg.h binutils-2.19.1/gas/dwarf2dbg.h
+--- binutils-2.19.1.orig/gas/dwarf2dbg.h
++++ binutils-2.19.1/gas/dwarf2dbg.h
+@@ -81,12 +81,12 @@
+ 
+ /* True when we've seen a .loc directive recently.  Used to avoid
+    doing work when there's nothing to do.  */
+-bfd_boolean dwarf2_loc_directive_seen;
++extern bfd_boolean dwarf2_loc_directive_seen;
+ 
+ /* True when we're supposed to set the basic block mark whenever a label
+    is seen.  Unless the target is doing Something Weird, just call 
+    dwarf2_emit_label.  */
+-bfd_boolean dwarf2_loc_mark_labels;
++extern bfd_boolean dwarf2_loc_mark_labels;
+ 
+ extern void dwarf2_finish (void);
+ 

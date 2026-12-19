@@ -1399,6 +1399,14 @@ config ADK_TARGET_CPU_TILE_TILEGX
 	select ADK_TARGET_WITH_MMU
 	depends on ADK_TARGET_ARCH_TILE
 
+# ubicom32
+config ADK_TARGET_CPU_UBICOM32_V5
+	bool "ubicom32 v5"
+	select ADK_TARGET_SUPPORTS_THREADS
+	select ADK_TARGET_SUPPORTS_LT
+	select ADK_TARGET_WITH_MMU
+	depends on ADK_TARGET_ARCH_UBICOM32
+
 # v850
 config ADK_TARGET_CPU_V850
 	bool "v850"
@@ -2159,6 +2167,7 @@ config ADK_TARGET_GCC_ARCH
 	default "rv64imadc" if ADK_TARGET_CPU_RISCV64_RV64IMADC
 	default "rv64imafdc" if ADK_TARGET_CPU_RISCV64_RV64IMAFDC
 	default "kv3-1" if ADK_TARGET_ARCH_KVX
+	default "ubicom32v5" if ADK_TARGET_CPU_UBICOM32_V5
 
 # for CFLAGS/CXXFLAGS if gcc does not support --with-cpu
 config ADK_TARGET_CPU_FLAGS
@@ -2395,6 +2404,7 @@ config ADK_TARGET_CPU_ARCH
 	default "sparc" if ADK_TARGET_ARCH_SPARC
 	default "sparc64" if ADK_TARGET_ARCH_SPARC64
 	default "tilegx" if ADK_TARGET_CPU_TILE_TILEGX
+	default "ubicom32" if ADK_TARGET_ARCH_UBICOM32
 	default "v850" if ADK_TARGET_ARCH_V850
 	default "x86_64" if ADK_TARGET_ARCH_X86_64
 	default "xtensa" if ADK_TARGET_ARCH_XTENSA

@@ -11,5 +11,6 @@ config ADK_TARGET_CMDLINE
 	default "earlyprintk=uart8250-32bit,0x99600000" if ADK_TARGET_SYSTEM_ANDES_AG101P
 	default "earlycon noiotrap" if ADK_TARGET_SYSTEM_NUMATO_MIMASV2
 	default "powersave=off nohz=off" if ADK_TARGET_SYSTEM_QEMU_PPC64
+	default "serdes=0xba038000,61,250000000" if ADK_TARGET_SYSTEM_WD_N900_CENTRAL
 	default ""
 

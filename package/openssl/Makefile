@@ -43,7 +43,7 @@ OPENSSL_OPTIONS+=	no-rc5 no-rc2 no-md2 no-idea no-camellia no-docs
 ifeq ($(ADK_TARGET_WITH_MMU),)
 OPENSSL_OPTIONS+=	-DHAVE_FORK=0 -DHAVE_MADVISE=0
 else
-ifeq ($(ADK_TARGET_ARCH_CRIS),y)
+ifeq ($(ADK_TARGET_ARCH_CRIS)$(ADK_TARGET_ARCH_UBICOM32),y)
 # gcc does not build libatomic for cris, use the lock based fallbacks
 OPENSSL_OPTIONS+=	-DBROKEN_CLANG_ATOMICS -DOPENSSL_DEV_NO_ATOMICS
 else
