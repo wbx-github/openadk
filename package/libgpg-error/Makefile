@@ -59,6 +59,9 @@ endif
 ifeq ($(ADK_TARGET_ARCH_SPARC64),y)
 LIBGPG_PREFIX:=		sparc64-unknown-linux-gnu
 endif
+ifeq ($(ADK_TARGET_ARCH_UBICOM32),y)
+LIBGPG_PREFIX:=		ubicom32-unknown-linux-gnu
+endif
 ifeq ($(ADK_TARGET_ARCH_X86),y)
 LIBGPG_PREFIX:=		i686-unknown-linux-gnu
 endif
