@@ -42,6 +42,12 @@ BINUTILS_MAKEOPTS+=	CFLAGS='$(HOST_CFLAGS) -std=gnu89'
 BINUTILS_INSTOPTS+=	CFLAGS='$(HOST_CFLAGS) -std=gnu89'
 endif
 
+# gcc 4.4 for ubicom32 emits no .note.GNU-stack, and FDPIC binaries
+# carry an RWX PT_GNU_STACK by design; silence the per-link warnings
+ifeq ($(ADK_TARGET_ARCH_UBICOM32)$(ADK_TOOLCHAIN_BINUTILS_2_47),yy)
+CONFOPTS+=		--disable-warn-execstack --disable-warn-rwx-segments
+endif
+
 $(WRKBUILD)/.configured:
 ifeq ($(ADK_TARGET_ARCH_XTENSA),y)
 ifeq ($(ADK_TARGET_ABI),)
