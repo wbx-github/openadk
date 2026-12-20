@@ -1,0 +1,35 @@
+diff -Nur gcc-16.2.0.orig/gcc/config/lm32/uclinux-elf.h gcc-16.2.0/gcc/config/lm32/uclinux-elf.h
+--- gcc-16.2.0.orig/gcc/config/lm32/uclinux-elf.h	2026-08-07 09:46:05.921912235 +0200
++++ gcc-16.2.0/gcc/config/lm32/uclinux-elf.h	2026-12-21 21:27:08.225231067 +0100
+@@ -72,5 +72,11 @@
+   "%{static|static-pie:--start-group} %G %{!nolibc:" LINK_LIBATOMIC_SPEC "%L} \
+    %{static|static-pie:--end-group}%{!static:%{!static-pie:%G}}"
+ 
++/* No -fPIC by default: a FLAT binary with a GOT (elf2flt GOTPIC) cannot
++   work on lm32.  The PIC code reaches functions gp relative (GOTOFF), which
++   assumes the data segment directly after the text, but binfmt_flat loads
++   the data segment behind a reserved word and aligns it.  Without PIC all
++   addresses are relocated by the loader, as with the gcc 4.5 based
++   toolchains.  */
+ #undef  CC1_SPEC
+-#define CC1_SPEC "%{G*} %{!fno-PIC:-fPIC}"
++#define CC1_SPEC "%{G*}"
+diff -Nur gcc-16.2.0.orig/libgcc/config/lm32/t-uclinux gcc-16.2.0/libgcc/config/lm32/t-uclinux
+--- gcc-16.2.0.orig/libgcc/config/lm32/t-uclinux	2026-08-07 09:46:10.046672316 +0200
++++ gcc-16.2.0/libgcc/config/lm32/t-uclinux	2026-12-21 21:27:41.218321764 +0100
+@@ -1,2 +1,2 @@
+-CRTSTUFF_T_CFLAGS = $(PICFLAG) -msign-extend-enabled
++CRTSTUFF_T_CFLAGS = -msign-extend-enabled
+ HOST_LIBGCC2_CFLAGS += -msign-extend-enabled
+diff -Nur gcc-16.2.0.orig/libgcc/config.host gcc-16.2.0/libgcc/config.host
+--- gcc-16.2.0.orig/libgcc/config.host	2026-08-07 09:46:09.988749343 +0200
++++ gcc-16.2.0/libgcc/config.host	2026-12-21 21:27:08.226408140 +0100
+@@ -988,7 +988,7 @@
+ 	;;
+ lm32-*-uclinux*)
+         extra_parts="$extra_parts crtbegin.o crtendS.o crtbeginT.o"
+-        tmake_file="lm32/t-lm32 lm32/t-uclinux t-libgcc-pic t-softfp-sfdf t-softfp"
++        tmake_file="lm32/t-lm32 lm32/t-uclinux t-softfp-sfdf t-softfp"
+ 	;;
+ loongarch*-linux*)
+ 	extra_parts="$extra_parts crtfastmath.o"

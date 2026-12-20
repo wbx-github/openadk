@@ -296,6 +296,10 @@ ifeq ($(ADK_TARGET_ARCH_MICROBLAZE),y)
 TARGET_CFLAGS+=		-mxl-barrel-shift -fno-tree-loop-distribute-patterns
 TARGET_CXXFLAGS+=	-mxl-barrel-shift -fno-tree-loop-distribute-patterns
 endif
+ifeq ($(ADK_TARGET_ARCH_LM32),y)
+TARGET_CFLAGS+=		-mmultiply-enabled -mdivide-enabled -mbarrel-shift-enabled -msign-extend-enabled
+TARGET_CXXFLAGS+=	-mmultiply-enabled -mdivide-enabled -mbarrel-shift-enabled -msign-extend-enabled
+endif
 
 endif
 # end gcc specific

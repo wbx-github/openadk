@@ -1,0 +1,8 @@
+config ADK_TARGET_SYSTEM_SIM_LITEX_LM32
+	bool "LiteX simulator (litex_sim) LM32"
+	select ADK_TARGET_SIM
+	select ADK_TARGET_CPU_LM32
+	select ADK_TARGET_KERNEL_SIMPLEIMAGE
+	help
+	  LiteX SoC with the LM32 CPU, simulated by litex_sim (Verilator).
+	  Needs Linux 3.16.85 with the lm32/LiteX patch.

@@ -43,7 +43,7 @@ endif
 ifeq ($(ADK_TARGET_KERNEL_SIMPLEIMAGE),y)
 ifeq ($(ADK_TARGET_LINUX_ARCH_LM32),y)
 KERNEL_FILE:=vmlinux.bin
-KERNEL_TARGET:=simpleImage.milkymist_one
+KERNEL_TARGET:=$(ADK_TARGET_KERNEL)
 endif
 ifeq ($(ADK_TARGET_SYSTEM_NUMATO_MIMASA7_MINI),y)
 KERNEL_FILE:=vmlinux

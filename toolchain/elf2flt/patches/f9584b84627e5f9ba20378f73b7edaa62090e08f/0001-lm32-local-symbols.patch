@@ -1,0 +1,22 @@
+--- a/elf2flt.c	2026-12-21 22:51:28.361476742 +0100
++++ b/elf2flt.c	2026-12-21 22:51:28.363204678 +0100
+@@ -586,6 +586,19 @@
+ 			 */
+ 			addstr[0] = 0;
+ #if !defined TARGET_e1 && !defined TARGET_bfin
++#ifdef TARGET_lm32
++			/*
++			 * With emit-relocs (-a) the relocations come from the
++			 * absolute file itself, so the relocation's symbol is
++			 * already the right one.  A lookup by name would pick
++			 * the first of several local symbols with the same
++			 * name (e.g. .LC2 from different objects, kept by gas
++			 * for "string" + offset in mergeable sections).
++			 */
++			if (use_resolved && abs_bfd == rel_bfd)
++				sym_addr = (*(q->sym_ptr_ptr))->value;
++			else
++#endif
+   			if ((sym_addr = get_symbol_offset((char *) sym_name,
+ 			    sym_section, symbols, number_of_symbols)) == -1) {
+ 				sym_addr = 0;

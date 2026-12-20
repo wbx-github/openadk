@@ -1,0 +1,11 @@
+config ADK_TARGET_SYSTEM_LITEX_ATLYS_LM32
+	bool "Digilent Atlys with LiteX LM32 SoC"
+	select ADK_TARGET_CPU_LM32
+	select ADK_TARGET_WITH_SERIAL
+	select ADK_TARGET_KERNEL_SIMPLEIMAGE
+	help
+	  Digilent Atlys (Spartan-6 LX45) running a LiteX SoC with the LM32
+	  CPU, built with:
+	    python3 -m litex_boards.targets.digilent_atlys --cpu-type=lm32 --build
+	  The kernel is loaded by the LiteX BIOS over the serial port.
+	  Needs Linux 3.16.85 with the lm32/LiteX patch.

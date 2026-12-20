@@ -1,0 +1,36 @@
+diff -Nur binutils-2.47.orig/gas/config/tc-lm32.c binutils-2.47/gas/config/tc-lm32.c
+--- binutils-2.47.orig/gas/config/tc-lm32.c	2026-07-26 01:00:00.000000000 +0200
++++ binutils-2.47/gas/config/tc-lm32.c	2026-12-20 15:50:45.136342489 +0100
+@@ -381,9 +381,30 @@
+ bool
+ lm32_fix_adjustable (fixS * fixP)
+ {
++  bfd_reloc_code_real_type reloc_type;
++
++  /* CGEN fixups carry the operand until md_apply_fix resolves them.  */
++  if ((int) fixP->fx_r_type >= (int) BFD_RELOC_UNUSED)
++    {
++      const CGEN_OPERAND *operand
++	= cgen_operand_lookup_by_num (gas_cgen_cpu_desc,
++				      (int) fixP->fx_r_type
++				      - (int) BFD_RELOC_UNUSED);
++
++      reloc_type = md_cgen_lookup_reloc (NULL, operand, fixP);
++    }
++  else
++    reloc_type = fixP->fx_r_type;
++
+   /* We need the symbol name for the VTABLE entries */
+-  if (fixP->fx_r_type == BFD_RELOC_VTABLE_INHERIT
+-      || fixP->fx_r_type == BFD_RELOC_VTABLE_ENTRY)
++  if (reloc_type == BFD_RELOC_VTABLE_INHERIT
++      || reloc_type == BFD_RELOC_VTABLE_ENTRY)
++    return false;
++
++  /* A GOT entry belongs to its symbol: got(local_label) must not become
++     got(.text + offset), R_LM32_16_GOT cannot carry an addend
++     ("addend should be zero for R_LM32_16_GOT" from the linker).  */
++  if (reloc_type == BFD_RELOC_LM32_16_GOT)
+     return false;
+ 
+   return true;
