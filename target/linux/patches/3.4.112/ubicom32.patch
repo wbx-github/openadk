@@ -31456,10 +31456,10 @@ index 00000000..d996ac2b
 +}
 diff --git linux-3.4.112.orig/arch/ubicom32/kernel/setup.c linux-3.4.112/arch/ubicom32/kernel/setup.c
 new file mode 100755
-index 00000000..ee733610
+index 00000000..1ed0696f
 --- /dev/null
 +++ linux-3.4.112/arch/ubicom32/kernel/setup.c
-@@ -0,0 +1,242 @@
+@@ -0,0 +1,244 @@
 +/*
 + * arch/ubicom32/kernel/setup.c
 + *   Ubicom32 architecture-dependent parts of system setup.
@@ -31693,9 +31693,11 @@ index 00000000..ee733610
 +	/*
 +	 * Reserve memory for the ram file system.
 +	 */
++#ifdef CONFIG_BLK_DEV_INITRD
 +	if (initrd_start < initrd_end) {
 +		reserve_bootmem((unsigned long)phys_to_virt(initrd_start), initrd_end - initrd_start, BOOTMEM_DEFAULT);
 +	}
++#endif
 +
 +	/*
 +	 * Mark this thread as a Linux logical CPU.
@@ -73135,19 +73137,32 @@ index 00000000..aeac3c66
 +	BUG_ON(profile_node->enabled);
 +}
 diff --git linux-3.4.112.orig/drivers/mtd/devices/Kconfig linux-3.4.112/drivers/mtd/devices/Kconfig
-index 4cdb2af7..30448434 100644
+index 4cdb2af7..cc159c36 100644
 --- linux-3.4.112.orig/drivers/mtd/devices/Kconfig
 +++ linux-3.4.112/drivers/mtd/devices/Kconfig
-@@ -195,6 +195,19 @@ config MTD_BLOCK2MTD
+@@ -195,6 +195,32 @@ config MTD_BLOCK2MTD
  	  Testing MTD users (eg JFFS2) on large media and media that might
  	  be removed during a write (using the floppy drive).
  
 +config MTD_UBI32_FC
-+	tristate "Ubicom32 Flash Controller support"
-+	depends on UBICOM32
++	bool "Ubicom32 Flash Controller support"
++	depends on UBICOM32 && MTD=y
 +	default y
 +	help
 +	  SPI NOR flash attached to the Ubicom32 flash controller.
++
++	  If the boot loader partition table has an "upgrade" partition
++	  with a SEAMA firmware image (WD My Net N900), a squashfs in
++	  image [1] is registered as read-only "rootfs" partition and
++	  used as root device unless root= is given.
++
++config MTD_UBI32_FC_CFGFS
++	bool "Use the last 128 KiB of rootfs_data as cfgfs partition"
++	depends on MTD_UBI32_FC
++	help
++	  Split a "cfgfs" partition for the OpenADK configuration
++	  filesystem off the end of the "rootfs_data" partition of the
++	  boot loader partition table.
 +
 +config MTD_UBI32_NAND_SPI_ER
 +	tristate "UBI32_NAND SPI-ER support"
@@ -73173,10 +73188,10 @@ index a4dd1d82..1de6b823 100644
 +obj-$(CONFIG_MTD_UBI32_NAND_SPI_ER)	+= ubi32-nand-spi-er.o
 diff --git linux-3.4.112.orig/drivers/mtd/devices/ubi32-fc.c linux-3.4.112/drivers/mtd/devices/ubi32-fc.c
 new file mode 100755
-index 00000000..24c38255
+index 00000000..c54202ec
 --- /dev/null
 +++ linux-3.4.112/drivers/mtd/devices/ubi32-fc.c
-@@ -0,0 +1,1024 @@
+@@ -0,0 +1,1188 @@
 +/*
 + * drivers/mtd/devices/ubi32-fc.c
 + *   Ubicom32 architecture FC Flash driver.
@@ -73207,6 +73222,9 @@ index 00000000..24c38255
 +#include <linux/platform_device.h>
 +#include <linux/mtd/mtd.h>
 +#include <linux/mtd/partitions.h>
++#include <linux/root_dev.h>
++#include <linux/err.h>
++#include "../mtdcore.h"
 +#include <asm/ubi32-fc.h>
 +#include <linux/mtd/physmap.h>
 +
@@ -73972,6 +73990,168 @@ index 00000000..24c38255
 +}
 +
 +/*
++ * WD My Net N900 (Central) and other Ubicom SEAMA boards
++ *
++ * The boot loader passes a partition table with a "upgrade" partition
++ * that holds a SEAMA image:
++ *   SEAMA header (be32 magic, be16 0, be16 metasize, be32 size, md5[16]),
++ *   meta strings, then a U-Boot legacy multi-file image with
++ *   [0] Ultra firmware, [1] root filesystem, [2] Linux kernel.
++ * If image [1] is a squashfs, register it as read-only "rootfs"
++ * partition and use it as root device, unless root= is given.
++ *
++ * With CONFIG_MTD_UBI32_FC_CFGFS, the last 128 KiB of "rootfs_data"
++ * become a "cfgfs" partition for the OpenADK configuration filesystem.
++ */
++#define UBI32_FC_SEAMA_MAGIC	0x5ea3a417
++#define UBI32_FC_IH_MAGIC	0x27051956
++#define UBI32_FC_IH_TYPE_MULTI	4
++#define UBI32_FC_CFGFS_SIZE	0x20000
++#define UBI32_FC_MAX_EXTRA	2
++
++static u32 __devinit ubicom32fc_be32(const u8 *p)
++{
++	return (p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3];
++}
++
++static int __devinit ubicom32fc_find_rootfs(struct mtd_info *mtd,
++					    const struct mtd_partition *up,
++					    struct mtd_partition *rootfs)
++{
++	u8 buf[64];
++	u32 off, nparts, len;
++	size_t retlen;
++	int err;
++
++	off = up->offset;
++	err = mtd_read(mtd, off, 12, &retlen, buf);
++	if (err || retlen != 12 || ubicom32fc_be32(buf) != UBI32_FC_SEAMA_MAGIC)
++		return -ENOENT;
++	off += 12 + 16 + ((buf[6] << 8) | buf[7]);
++
++	err = mtd_read(mtd, off, 64, &retlen, buf);
++	if (err || retlen != 64 || ubicom32fc_be32(buf) != UBI32_FC_IH_MAGIC ||
++	    buf[30] != UBI32_FC_IH_TYPE_MULTI)
++		return -ENOENT;
++	off += 64;
++
++	/* table of image sizes, terminated by 0 */
++	for (nparts = 0; nparts < 16; nparts++) {
++		err = mtd_read(mtd, off + nparts * 4, 4, &retlen, buf);
++		if (err || retlen != 4)
++			return -EIO;
++		if (!ubicom32fc_be32(buf))
++			break;
++	}
++	if (nparts < 2)
++		return -ENOENT;
++
++	/* skip the table and image [0] */
++	err = mtd_read(mtd, off, 8, &retlen, buf);
++	if (err || retlen != 8)
++		return -EIO;
++	len = ubicom32fc_be32(buf + 4);
++	off += (nparts + 1) * 4;
++	off += (ubicom32fc_be32(buf) + 3) & ~3;
++
++	if (off + len > up->offset + up->size)
++		return -EINVAL;
++	err = mtd_read(mtd, off, 4, &retlen, buf);
++	if (err || retlen != 4 || memcmp(buf, "hsqs", 4))
++		return -ENOENT;
++
++	memset(rootfs, 0, sizeof(*rootfs));
++	rootfs->name = "rootfs";
++	rootfs->offset = off;
++	/*
++	 * mksquashfs -nopad: the squashfs tables are at its very end, and
++	 * the block layer only sees whole sectors.  Round up; the bytes
++	 * behind it belong to image [2] and are never written through
++	 * this read-only partition.
++	 */
++	rootfs->size = min_t(u32, ALIGN(len, 0x1000),
++			     up->offset + up->size - off);
++	rootfs->mask_flags = MTD_WRITEABLE;
++	return 0;
++}
++
++static int __devinit ubicom32fc_add_partitions(struct mtd_info *mtd,
++					       const char **types,
++					       const struct mtd_partition *dflt,
++					       int nr_dflt)
++{
++	struct mtd_partition *parts, *np;
++	struct mtd_partition rootfs = { .name = NULL };
++	int i, n, nr, err, have_rootfs = 0;
++
++	nr = parse_mtd_partitions(mtd, types, &parts, NULL);
++	if (nr <= 0) {
++		if (!nr_dflt || !dflt)
++			return mtd_device_register(mtd, NULL, 0);
++		return mtd_device_register(mtd, dflt, nr_dflt);
++	}
++
++	np = kcalloc(nr + UBI32_FC_MAX_EXTRA, sizeof(*np), GFP_KERNEL);
++	if (!np) {
++		kfree(parts);
++		return -ENOMEM;
++	}
++
++	for (i = 0, n = 0; i < nr; i++) {
++		np[n++] = parts[i];
++#ifdef CONFIG_MTD_UBI32_FC_CFGFS
++		if (!strcmp(parts[i].name, "rootfs_data") &&
++		    parts[i].size >= 2 * UBI32_FC_CFGFS_SIZE) {
++			int j, have_cfgfs = 0;
++
++			for (j = 0; j < nr; j++)
++				if (!strcmp(parts[j].name, "cfgfs"))
++					have_cfgfs = 1;
++			if (!have_cfgfs) {
++				np[n - 1].size -= UBI32_FC_CFGFS_SIZE;
++				np[n].name = "cfgfs";
++				np[n].offset = np[n - 1].offset + np[n - 1].size;
++				np[n].size = UBI32_FC_CFGFS_SIZE;
++				n++;
++			}
++		}
++#endif
++	}
++
++	for (i = 0; i < nr; i++) {
++		if (!strcmp(parts[i].name, "rootfs"))
++			break;
++		if (!strcmp(parts[i].name, "upgrade") &&
++		    !ubicom32fc_find_rootfs(mtd, &parts[i], &rootfs)) {
++			np[n++] = rootfs;
++			have_rootfs = 1;
++			break;
++		}
++	}
++
++	err = add_mtd_partitions(mtd, np, n);
++	kfree(np);
++	kfree(parts);
++	if (err)
++		return err;
++
++#ifndef MODULE
++	if (have_rootfs && !ROOT_DEV) {
++		struct mtd_info *rmtd = get_mtd_device_nm("rootfs");
++
++		if (!IS_ERR(rmtd)) {
++			ROOT_DEV = MKDEV(MTD_BLOCK_MAJOR, rmtd->index);
++			pr_info("ubicom32fc: rootfs at 0x%llx, size 0x%llx, mtdblock%d\n",
++				(unsigned long long)rootfs.offset,
++				(unsigned long long)rootfs.size, rmtd->index);
++			put_mtd_device(rmtd);
++		}
++	}
++#endif
++	return 0;
++}
++
++/*
 + * ubicom32fc_probe
 + */
 +static int __devinit ubicom32fc_probe(struct platform_device *pdev)
@@ -74121,8 +74301,7 @@ index 00000000..24c38255
 +		parts = pdata->parts;
 +		nr_parts = pdata->nr_parts;
 +	}
-+	i = mtd_device_parse_register(&info->mtd, part_probes, NULL,
-+				      parts, nr_parts);
++	i = ubicom32fc_add_partitions(&info->mtd, part_probes, parts, nr_parts);
 +	if (i)
 +		return i;
 +	platform_set_drvdata(pdev, info);

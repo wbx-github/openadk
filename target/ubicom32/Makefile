@@ -38,8 +38,14 @@ endif
 endif
 ifeq ($(ADK_TARGET_FS),squashfs)
 targethelp:
+ifeq ($(ADK_TARGET_SYSTEM_WD_N900_CENTRAL),y)
+	@echo 'The flashable firmware image (kernel + squashfs) is: $(FW_DIR)/$(WD_IMAGE)'
+	@echo 'Flash it via TFTP (U-Boot env) or the U-Boot emergency web server'
+	@echo '(hold reset while powering on, then http://192.168.1.1).'
+else
 	@echo 'The kernel file is: $(FW_DIR)/${TARGET_KERNEL}'
 	@echo "The RootFS image is: $(FW_DIR)/$(ROOTFSSQUASHFS)"
+endif
 endif
 ifeq ($(ADK_TARGET_FS),jffs2)
 targethelp:
@@ -51,10 +57,19 @@ endif
 # environment, or the U-Boot emergency web server: hold reset at power on).
 # The Ultra firmware (part 0) was extracted from the stock WD firmware
 # 1.07.16 with "wdseama -x stock.bin -o ultra.lzma".
+# With squashfs, the root filesystem is image part 1; the kernel finds it
+# inside the "upgrade" partition and mounts it from flash (ubi32-fc.c).
 ifeq ($(ADK_TARGET_SYSTEM_WD_N900_CENTRAL),y)
 WD_ULTRA?=	$(ADK_TOPDIR)/target/ubicom32/ultra/wd-n900-central.lzma
 WD_IMAGE:=	$(ADK_TARGET_SYSTEM)-$(ADK_TARGET_FS)-seama.bin
 WDSEAMA:=	$(BUILD_DIR)/wdseama
+# size of the "upgrade" partition (0x80000-0xe40000)
+WD_MAX_SIZE:=	14417920
+ifeq ($(ADK_TARGET_FS),squashfs)
+WD_ROOTFS:=	$(BUILD_DIR)/root.squashfs
+else
+WD_ROOTFS:=	$(BUILD_DIR)/rootfs.dummy
+endif
 
 $(WDSEAMA): $(ADK_TOPDIR)/target/ubicom32/tools/wdseama.c
 	$(HOST_CC) -O2 -o $@ $<
@@ -64,9 +79,13 @@ wd-image: $(WDSEAMA)
 	PATH='$(HOST_PATH)' xz --format=lzma --lzma1=dict=8MiB,lc=3,lp=0,pb=2 \
 		-c $(BUILD_DIR)/linux.bin > $(BUILD_DIR)/linux.lzma
 	dd if=/dev/zero bs=4096 count=1 2>/dev/null | tr '\000' '\377' > $(BUILD_DIR)/rootfs.dummy
-	$(WDSEAMA) -u $(WD_ULTRA) -r $(BUILD_DIR)/rootfs.dummy \
+	$(WDSEAMA) -u $(WD_ULTRA) -r $(WD_ROOTFS) \
 		-k $(BUILD_DIR)/linux.lzma -s $$(wc -c < $(BUILD_DIR)/linux.bin) \
 		-o $(FW_DIR)/$(WD_IMAGE)
+	@if [ $$(wc -c < $(FW_DIR)/$(WD_IMAGE)) -gt $(WD_MAX_SIZE) ]; then \
+		echo "$(WD_IMAGE) is bigger than the upgrade partition ($(WD_MAX_SIZE) bytes)"; \
+		rm -f $(FW_DIR)/$(WD_IMAGE); exit 1; \
+	fi
 endif
 
 kernel-strip:
@@ -97,7 +116,12 @@ imageinstall: createinitramfs targethelp
 endif
 endif
 ifeq ($(ADK_TARGET_FS),squashfs)
+ifeq ($(ADK_TARGET_SYSTEM_WD_N900_CENTRAL),y)
+wd-image: $(BUILD_DIR)/root.squashfs
+imageinstall: wd-image targethelp
+else
 imageinstall: $(BUILD_DIR)/root.squashfs kernel-install targethelp
+endif
 endif
 ifeq ($(ADK_TARGET_FS),jffs2)
 imageinstall: kernel-install $(FW_DIR)/$(ROOTFSJFFS2) targethelp
