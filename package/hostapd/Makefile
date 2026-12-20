@@ -5,7 +5,7 @@ include ${ADK_TOPDIR}/rules.mk
 
 PKG_NAME:=		hostapd
 PKG_VERSION:=		2.12.2
-PKG_RELEASE:=		1
+PKG_RELEASE:=		2
 PKG_HASH:=		f5288647328d761c618929a5b3f012ab534bbaaff597975f4f53332126e31f44
 PKG_DESCR:=		wireless authenticator
 PKG_SECTION:=		net/wifi

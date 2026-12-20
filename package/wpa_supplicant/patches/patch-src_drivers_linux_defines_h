@@ -1,0 +1,12 @@
+diff -Nur wpa_supplicant-2.12.2.orig/src/drivers/linux_defines.h wpa_supplicant-2.12.2/src/drivers/linux_defines.h
+--- wpa_supplicant-2.12.2.orig/src/drivers/linux_defines.h
++++ wpa_supplicant-2.12.2/src/drivers/linux_defines.h
+@@ -43,4 +43,8 @@
+ #define IF_OPER_UP 6
+ #endif
+ 
++#ifndef NTF_SELF /* not in old kernel headers */
++#define NTF_SELF 0x02
++#endif
++
+ #endif /* LINUX_DEFINES_H */
