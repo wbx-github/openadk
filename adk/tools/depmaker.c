@@ -161,7 +161,8 @@ static char *parse_line(char *package, char *pkgvar, char *string, int checksym,
 				if (check_symbol(key_sym) != 0) {
 					free(key_sym);
 					free(depvar);
-					return(NULL);
+					dep = strtok(NULL, " ");
+					continue;
 				}
 				free(key_sym);
 				free(depvar);
