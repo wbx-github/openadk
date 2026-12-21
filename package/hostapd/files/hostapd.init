@@ -1,0 +1,27 @@
+#!/bin/sh
+#PKG hostapd
+#INIT 40
+. /etc/rc.conf
+
+case $1 in
+autostop) ;;
+autostart)
+	test x"${hostapd:-NO}" = x"NO" && exit 0
+	test x"$hostapd" = x"DAEMON" && test -x /bin/mksh && exec mksh -T- $0 start
+	exec sh $0 start
+	;;
+start)
+	hostapd -B /etc/hostapd.conf
+	;;
+stop)
+	kill $(pgrep -f /usr/sbin/hostapd)
+	;;
+restart)
+	sh $0 stop
+	sh $0 start
+	;;
+*)
+	echo "Usage: $0 {start | stop | restart}"
+	;;
+esac
+exit $?
