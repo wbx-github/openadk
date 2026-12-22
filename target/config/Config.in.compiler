@@ -189,7 +189,6 @@ config ADK_TOOLCHAIN_GCC_4
 	bool "4.9.4"
 	depends on !ADK_TARGET_ARCH_ARC
 	depends on !ADK_TARGET_ARCH_AVR32
-	depends on !ADK_TARGET_ARCH_UBICOM32
 	depends on !ADK_TARGET_ARCH_CSKY
 	depends on !ADK_TARGET_ARCH_HPPA
 	depends on !ADK_TARGET_ARCH_METAG
