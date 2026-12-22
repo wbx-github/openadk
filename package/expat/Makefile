@@ -25,7 +25,8 @@ TARGET_LDFLAGS:=$(filter-out -static,$(TARGET_LDFLAGS))
 endif
 
 CONFIGURE_ARGS+=	--without-docbook \
-			--without-tests
+			--without-tests \
+			--with-dev-urandom
 
 libexpat-install:
 	${INSTALL_DIR} ${IDIR_LIBEXPAT}/usr/lib
