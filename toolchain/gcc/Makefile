@@ -157,7 +157,7 @@ endif
 endif
 
 # very old gcc compiler
-ifeq ($(ADK_TARGET_ARCH_AVR32)$(ADK_TARGET_ARCH_UBICOM32),y)
+ifeq ($(ADK_TOOLCHAIN_GCC_AVR32)$(ADK_TOOLCHAIN_GCC_UBICOM32),y)
 GCC_MAKEOPTS+=		CFLAGS="-std=gnu89 -fcommon"
 endif
 
@@ -182,6 +182,11 @@ endif
 
 ifeq ($(ADK_TARGET_ARCH_NDS32),y)
 GCC_CONFOPTS+=		--with-arch=v3
+endif
+
+# no atomic instructions, python3 needs libatomic
+ifeq ($(ADK_TARGET_ARCH_UBICOM32)$(ADK_TOOLCHAIN_GCC_4)$(ADK_TARGET_WITH_LT),yyy)
+GCC_FINAL_CONFOPTS+=	--enable-libatomic
 endif
 
 ifeq ($(ADK_TARGET_ARCH_M68K)$(ADK_TARGET_ARCH_X86_64)$(ADK_TARGET_ARCH_X86),)

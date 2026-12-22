@@ -1,0 +1,44 @@
+ubicom32: align the page table cache independent of the compiler
+
+The hardware page table walker needs the PTEC entry table aligned to its
+size (2 KB, two ways with 256 entries). The linker script aligns the
+section start and then uses a wildcard for .ptec_*, so it only works when
+the compiler emits mmu_ptec before mmu_ptec_tags. gcc 4.4 does, gcc 4.9
+emits them the other way round and the entries end up at 0xbffd0400,
+where the walker can't tell the two ways apart. Userland then crashes or
+reads garbage while the (unmapped) kernel runs fine.
+
+--- linux-3.4.112.orig/arch/ubicom32/kernel/vmlinux.lds.S
++++ linux-3.4.112/arch/ubicom32/kernel/vmlinux.lds.S
+@@ -167,7 +167,13 @@ SECTIONS {
+ #if defined(CONFIG_MMU)
+ 		/* ocm_data is sector aligned */
+     		. = ALIGN(TLB_PTEC_ENTRIES_PER_WAY * 4 * 2) ;
+-		*(.ptec_*)
++		/*
++		 * The entries have to come first, the hardware needs them
++		 * aligned to their size.  Don't use a wildcard here, the order
++		 * of the variables in tlb.o depends on the compiler.
++		 */
++		*(.ptec_entries)
++		*(.ptec_tags)
+ #endif
+ #if defined(CONFIG_IRQSTACKS_USEOCM)
+ 		percpu_irq_stacks = .;
+--- linux-3.4.112.orig/arch/ubicom32/mm/tlb.c
++++ linux-3.4.112/arch/ubicom32/mm/tlb.c
+@@ -80,10 +80,12 @@ volatile int tlb_bank = 0;
+ STATIC struct ptec_entries {
+ 	unsigned int way0[TLB_PTEC_ENTRIES_PER_WAY];
+ 	unsigned int way1[TLB_PTEC_ENTRIES_PER_WAY];
+-} mmu_ptec __attribute__((__section__(".ptec_entries")));
++} mmu_ptec __attribute__((__section__(".ptec_entries"),
++	   __aligned__(TLB_PTEC_ENTRIES_PER_WAY * 4 * 2)));
+ 
+ STATIC struct ptec_tag mmu_ptec_tags[TLB_PTEC_ENTRIES_PER_WAY]
+-	 __attribute__((__section__(".ptec_tags")));
++	 __attribute__((__section__(".ptec_tags"),
++	   __aligned__(TLB_PTEC_ENTRIES_PER_WAY * 4)));
+ 
+ STATIC unsigned int rotate = 0;
+ 

@@ -330,10 +330,10 @@ index 00000000..e82d6a06
 +     bfd_default_compatible, &bfd_ubicom32_nonext_arch);
 diff --git binutils-2.47.orig/bfd/elf32-ubicom32.c binutils-2.47/bfd/elf32-ubicom32.c
 new file mode 100644
-index 00000000..9f4edec5
+index 00000000..a8eb1e38
 --- /dev/null
 +++ binutils-2.47/bfd/elf32-ubicom32.c
-@@ -0,0 +1,5095 @@
+@@ -0,0 +1,4802 @@
 +/* Ubicom32 specific support for 32-bit ELF
 +   Copyright 2000 Free Software Foundation, Inc.
 +
@@ -374,20 +374,6 @@ index 00000000..9f4edec5
 +#else
 +#define DPRINTF(fmt, ...) {}
 +#endif
-+struct debugLineInfo {
-+  unsigned int startOffset;
-+  unsigned int length;
-+  char *sectionName;
-+  unsigned int startRelocIndex;
-+  unsigned int endRelocIndex;
-+  unsigned int discard;
-+};
-+
-+struct debugLineInfoHeader {
-+  unsigned int numEntries;
-+  struct debugLineInfo linfo[1];
-+};
-+
 +/* we want RELA relocations, not REL */
 +#undef USE_REL
 +#define USE_RELA
@@ -477,8 +463,6 @@ index 00000000..9f4edec5
 +static bool ubicom32_elf_check_relocs
 +  (bfd *, struct bfd_link_info *, asection *,
 +	   const Elf_Internal_Rela *);
-+extern bool ubicom32_elf_discard_info
-+  (bfd *, struct elf_reloc_cookie *, struct bfd_link_info *);
 +
 +static bool ubicom32_elf_object_p (bfd *);
 +static bool ubicom32_elf_set_private_flags (bfd *, flagword);
@@ -1829,10 +1813,6 @@ index 00000000..9f4edec5
 +  struct elf_link_hash_entry ** sym_hashes;
 +  Elf_Internal_Rela *           rel;
 +  Elf_Internal_Rela *           relend;
-+  struct debugLineInfoHeader *lh = NULL;
-+  int cooked_size, discard_size;
-+  bfd_byte *src, *dest, *content_end;
-+  unsigned int i;
 +
 +  symtab_hdr = & elf_tdata (input_bfd)->symtab_hdr;
 +  sym_hashes = elf_sym_hashes (input_bfd);
@@ -2039,49 +2019,6 @@ index 00000000..9f4edec5
 +	}
 +    }
 +
-+  /*
-+   * now we have to collapse the .debug_line section if it has a
-+   * sec_info section
-+   */
-+
-+  if(strcmp(input_section->name, ".debug_line"))
-+    return true;
-+
-+  /* this is a .debug_line section. See it has a sec_info entry */
-+  if(input_section->sec_info == NULL)
-+    return true;
-+
-+  lh = (struct debugLineInfoHeader *) input_section->sec_info;
-+
-+  if(lh->numEntries == 0)
-+    return true;
-+
-+  dest = contents + lh->linfo[0].startOffset;
-+
-+  cooked_size = input_section->rawsize;
-+  content_end = contents + cooked_size;
-+  discard_size = 0;
-+
-+  for(i=0; i< lh->numEntries; i++)
-+    {
-+      if(lh->linfo[i].discard)
-+	discard_size += lh->linfo[i].length;
-+      else
-+	{
-+	  src = contents + lh->linfo[i].startOffset;
-+	  (void) memcpy(dest, src, lh->linfo[i].length);
-+	  dest += lh->linfo[i].length;
-+	}
-+    }
-+
-+  src = contents + lh->linfo[lh->numEntries-1].startOffset + lh->linfo[lh->numEntries-1].length;
-+  if(src < content_end)
-+    (void) memcpy(dest, src, content_end - src);
-+
-+  i = bfd_get_32(input_bfd, contents);
-+  i -= discard_size;
-+  bfd_put_32(input_bfd, i, contents);
-+  //input_section->rawsize -= discard_size;
 +  return true;
 +}
 +
@@ -2311,244 +2248,6 @@ index 00000000..9f4edec5
 +  return true;
 +}
 +
-+bool
-+ubicom32_elf_discard_info(abfd, cookie, info)
-+     bfd *abfd;
-+     struct elf_reloc_cookie *cookie ATTRIBUTE_UNUSED;
-+     struct bfd_link_info *info;
-+
-+{
-+  unsigned int hasDebugLine=0;
-+  unsigned needExclude = 0;
-+  asection *o;
-+  asection *sec= NULL;
-+  bfd_byte *contents = NULL;
-+  bfd_byte *contentsEnd;
-+  Elf_Internal_Rela *irel, *irelend, *irelbase;
-+  Elf_Internal_Shdr *symtab_hdr;
-+  Elf_Internal_Sym *isym;
-+  Elf_Internal_Sym *isymbuf = NULL;
-+  struct debugLineInfoHeader *lh = NULL;
-+  unsigned int maxLineInfoEntries = 10;
-+  unsigned int offset, contentLength;
-+  unsigned char *ptr, *sequence_start;
-+  unsigned int setupEntry=1;
-+  unsigned int opcode_base, op_code;
-+
-+  for (o = abfd->sections; o != NULL; o = o->next)
-+    {
-+      if(!hasDebugLine)
-+	if(!strcmp(o->name, ".debug_line"))
-+	  {
-+	    hasDebugLine =1;
-+	    sec = o;
-+	  }
-+
-+      /* Keep special sections.  Keep .debug sections.  */
-+      if (o->flags & SEC_EXCLUDE)
-+	{
-+	  needExclude = 1;
-+	}
-+    }
-+
-+  if(needExclude == 0 || hasDebugLine ==0)
-+    return false;
-+
-+  /*
-+   * you can be here only if we have .debug_line section and some
-+   * section is being excudled
-+   */
-+
-+  /*
-+   * We need to extract .debug_line section contents and its
-+   * relocation contents.
-+   */
-+
-+  /* We don't have to do anything for a relocatable link,
-+     if this section does not have relocs */
-+  if (bfd_link_relocatable (info)
-+      || (sec->flags & SEC_RELOC) == 0
-+      || sec->reloc_count == 0)
-+    return false;
-+
-+  /* If this is the first time we have been called
-+     for this section, initialise the cooked size.
-+     if (sec->_cooked_size == 0)
-+     sec->_cooked_size = sec->rawsize;
-+  */
-+
-+  symtab_hdr = &elf_tdata (abfd)->symtab_hdr;
-+
-+  irelbase = _bfd_elf_link_read_relocs (abfd, sec, NULL,
-+					(Elf_Internal_Rela *)NULL,
-+					info->keep_memory);
-+
-+  if(irelbase == NULL)
-+    return false;
-+
-+  irelend = irelbase +sec->reloc_count;
-+
-+  /* Get section contents cached copy if it exists.  */
-+  if (contents == NULL)
-+    {
-+      contents = section_contents(abfd, sec);
-+    }
-+
-+  if (isymbuf == NULL && symtab_hdr->sh_info != 0)
-+    {
-+      isymbuf = (Elf_Internal_Sym *) symtab_hdr->contents;
-+      if (isymbuf == NULL)
-+	isymbuf = bfd_elf_get_elf_syms (abfd, symtab_hdr,
-+					symtab_hdr->sh_info, 0,
-+					NULL, NULL, NULL);
-+      if (isymbuf == NULL)
-+	return false;
-+    }
-+
-+  /* allocate the line header and initialize it */
-+  lh = (struct debugLineInfoHeader *)
-+    realloc( (void *)lh, sizeof (struct debugLineInfo)*maxLineInfoEntries +
-+	     sizeof(unsigned int));
-+
-+  lh->numEntries = 0;
-+
-+  /* the first 4 bytes contains the length */
-+  contentLength = bfd_get_32 (abfd, (bfd_byte *)contents);
-+  contentsEnd = contents + contentLength + 4;
-+
-+  ptr = (unsigned char *)contents;
-+  ptr +=6;
-+  /* read the header length */
-+  offset = bfd_get_32(abfd, (bfd_byte *)ptr);
-+  ptr += 4;
-+  ptr += offset;
-+
-+  /* extract the base opcode */
-+  opcode_base = (unsigned char)contents[14];
-+  sequence_start = NULL;
-+  while(ptr < (unsigned char *) contentsEnd)
-+    {
-+      if(setupEntry)
-+	{
-+	  if(lh->numEntries == maxLineInfoEntries)
-+	    {
-+	      /* need to do some reallocing. Bump up the entries by 10 */
-+	      maxLineInfoEntries += 10;
-+	      lh = (struct debugLineInfoHeader *)
-+		realloc( (void *)lh,
-+			 sizeof (struct debugLineInfo)*maxLineInfoEntries +
-+			 sizeof(unsigned int));
-+	    }
-+
-+	  /* zero out the entry */
-+	  memset((void *) &lh->linfo[lh->numEntries],
-+		 0,
-+		 sizeof(struct debugLineInfo));
-+	  lh->linfo[lh->numEntries].startOffset = (bfd_byte *)ptr - contents;
-+	  setupEntry = 0;
-+	  sequence_start = ptr;
-+	}
-+
-+      /* We need to run the state machine */
-+      op_code = bfd_get_8 (abfd, (bfd_byte *)ptr);
-+      ptr += 1;
-+
-+      if(op_code >= opcode_base)
-+	continue;
-+
-+      switch(op_code)
-+	{
-+	case DW_LNS_extended_op:
-+	  ptr += 1;	/* ignore length */
-+	  op_code = bfd_get_8 (abfd, (bfd_byte *)ptr);
-+	  ptr += 1;
-+	  switch (op_code)
-+	    {
-+	    case DW_LNE_end_sequence:
-+	      /* end of sequence. Time to record stuff */
-+	      lh->linfo[lh->numEntries++].length =
-+		(bfd_byte *)ptr - sequence_start;
-+	      setupEntry = 1;
-+	      break;
-+	    case DW_LNE_set_address:
-+	      ptr += 4;
-+	      break;
-+	    case DW_LNE_define_file:
-+	      {
-+		ptr += (strlen((char *)ptr) + 1);
-+		(void) _bfd_safe_read_leb128 (abfd, &ptr, false, (bfd_byte *) contentsEnd);
-+		(void) _bfd_safe_read_leb128 (abfd, &ptr, false, (bfd_byte *) contentsEnd);
-+		(void) _bfd_safe_read_leb128 (abfd, &ptr, false, (bfd_byte *) contentsEnd);
-+		break;
-+	      }
-+	    }
-+	case DW_LNS_negate_stmt:
-+	case DW_LNS_set_basic_block:
-+	case DW_LNS_const_add_pc:
-+	case DW_LNS_copy:
-+	  break;
-+	case DW_LNS_advance_pc:
-+	case DW_LNS_set_file:
-+	case DW_LNS_set_column:
-+	  (void) _bfd_safe_read_leb128 (abfd, &ptr, false, (bfd_byte *) contentsEnd);
-+	  break;
-+	case DW_LNS_advance_line:
-+	  (void) _bfd_safe_read_leb128 (abfd, &ptr, true, (bfd_byte *) contentsEnd);
-+	  break;
-+	case DW_LNS_fixed_advance_pc:
-+	  ptr += 2;
-+	  break;
-+	}
-+    }
-+
-+  /*
-+   * now scan through the relocations and match the
-+   * lineinfo to a section name
-+   */
-+  for(irel = irelbase; irel< irelend; irel++)
-+    {
-+      bfd_vma offset;
-+      asection *sym_sec;
-+      int i;
-+
-+      offset = irel->r_offset;
-+      isym = isymbuf + ELF32_R_SYM (irel->r_info);
-+
-+      sym_sec = bfd_section_from_elf_index (abfd, isym->st_shndx);
-+
-+      /* find which line section this rel entry belongs to */
-+      for(i=0; i< (int) lh->numEntries; i++)
-+	{
-+	  if(lh->linfo[i].startOffset <= offset &&
-+	     offset < lh->linfo[i].startOffset + lh->linfo[i].length)
-+	    break;
-+	}
-+
-+      if(lh->linfo[i].sectionName == NULL)
-+	lh->linfo[i].sectionName = strdup(sym_sec->name);
-+    }
-+
-+  /* now scan through and find the exclude sections */
-+  for (o = abfd->sections; o != NULL; o = o->next)
-+    {
-+      if (o->flags & SEC_EXCLUDE)
-+	{
-+	  /* go through the lh entries and mark as discard */
-+	  int i;
-+	  for(i=0; i< (int) lh->numEntries; i++)
-+	    {
-+	      if(!strcmp(o->name, lh->linfo[i].sectionName))
-+		lh->linfo[i].discard = 1;
-+	    }
-+	}
-+    }
-+
-+  sec->sec_info = (void *)(lh);
-+
-+  return true;
-+}
-+
-+
 +/* An extension of the elf hash table data structure, containing some
 +   additional Blackfin-specific data.  */
 +struct ubicom32fdpic_elf_link_hash_table
@@ -4792,6 +4491,15 @@ index 00000000..9f4edec5
 +	  break;
 +
 +	case R_UBICOM32_FUNCDESC:
++	  /* Debug info can refer to a function through a FUNCDESC reloc
++	     (e.g. a function pointer as C++ template argument).  Sections
++	     that are not loaded are ignored when function descriptors are
++	     allocated, so store the plain address of the function.  */
++	  if ((input_section->flags & SEC_ALLOC) == 0)
++	    {
++	      check_segment[0] = check_segment[1] = got_segment;
++	      break;
++	    }
 +	  {
 +	    int dynindx;
 +	    bfd_vma addend = rel->r_addend;
@@ -5324,7 +5032,6 @@ index 00000000..9f4edec5
 +#define elf_backend_check_relocs                ubicom32_elf_check_relocs
 +#define elf_backend_object_p		        ubicom32_elf_object_p
 +
-+#define elf_backend_discard_info		ubicom32_elf_discard_info
 +
 +#define elf_backend_can_gc_sections		1
 +
