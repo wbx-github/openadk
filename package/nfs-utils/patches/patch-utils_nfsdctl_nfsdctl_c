@@ -1,0 +1,24 @@
+--- nfs-utils-3.1.1.orig/utils/nfsdctl/nfsdctl.c	2026-09-18 09:49:41.000000000 +0200
++++ nfs-utils-3.1.1/utils/nfsdctl/nfsdctl.c	2026-12-22 13:18:55.386811351 +0100
+@@ -4,7 +4,6 @@
+ #include <config.h>
+ #endif
+ 
+-#include <linux/module.h>
+ #include <linux/version.h>
+ #include <netlink/genl/genl.h>
+ #include <errno.h>
+@@ -50,6 +49,13 @@
+ #include "conffile.h"
+ #include "xlog.h"
+ 
++/* enums in <linux/genetlink.h>, added in Linux 5.7 and 5.10 */
++#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0)
++# define CTRL_CMD_GETPOLICY 10
++# define CTRL_ATTR_POLICY 8
++# define CTRL_ATTR_OP 10
++#endif
++
+ /* The index of the "lockd" netlink family */
+ static int lockd_nl_family;
+ 

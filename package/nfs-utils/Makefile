@@ -76,11 +76,11 @@ nfs-utils-server-install:
 		${IDIR_NFS_UTILS_SERVER}/usr/sbin/
 	${INSTALL_BIN} ${WRKBUILD}/utils/nfsdctl/nfsdctl \
 		${IDIR_NFS_UTILS_SERVER}/usr/sbin/
-	${INSTALL_BIN} ${WRKBUILD}/utils/nfsdcld/nfsdcld \
-		${IDIR_NFS_UTILS_SERVER}/usr/sbin/
 	${INSTALL_BIN} ${WRKBUILD}/utils/mountd/mountd \
 		${IDIR_NFS_UTILS_SERVER}/usr/sbin/
 ifeq ($(ADK_PACKAGE_NFS_UTILS_V4),y)
+	${INSTALL_BIN} ${WRKBUILD}/utils/nfsdcld/nfsdcld \
+		${IDIR_NFS_UTILS_SERVER}/usr/sbin/
 	${INSTALL_DATA} ./files/idmapd.conf ${IDIR_NFS_UTILS_SERVER}/etc
 	${INSTALL_DIR} ${IDIR_NFS_UTILS_SERVER}/usr/lib/
 	${CP} ${WRKBUILD}/utils/gssd/gssd \
