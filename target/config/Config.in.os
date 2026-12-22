@@ -9,6 +9,11 @@ config ADK_TARGET_OS_LINUX
 	help
 	  Create a Linux system or toolchain.
 
+config ADK_TARGET_OS_VINTUX
+	bool "Vintux"
+	help
+	  Create a Vintux system or toolchain.
+
 config ADK_TARGET_OS_BAREMETAL
 	bool "Bare metal"
 	help
@@ -19,3 +24,4 @@ endchoice
 config ADK_TARGET_OS
 	string
 	default "linux" if ADK_TARGET_OS_LINUX
+	default "vintux" if ADK_TARGET_OS_VINTUX

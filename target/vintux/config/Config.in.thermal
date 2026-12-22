@@ -1,0 +1,28 @@
+# This file is part of the OpenADK project. OpenADK is copyrighted
+# material, please see the LICENCE file in the top-level directory.
+
+menu "Thermal driver support"
+
+config ADK_VINTUX_KERNEL_THERMAL
+	bool
+
+config ADK_VINTUX_KERNEL_CPU_THERMAL
+	bool
+
+config ADK_VINTUX_KERNEL_THERMAL_OF
+	bool
+
+config ADK_VINTUX_KERNEL_IMX_THERMAL
+	bool "Temperature sensor driver for Freescale i.MX SoCs"
+	select ADK_VINTUX_KERNEL_THERMAL
+	select ADK_VINTUX_KERNEL_CPU_THERMAL
+	select ADK_VINTUX_KERNEL_MFD_SYSCON
+	select ADK_VINTUX_KERNEL_OF
+	select ADK_VINTUX_KERNEL_THERMAL_OF
+	depends on ADK_TARGET_SYSTEM_SOLIDRUN_IMX6  || \
+		ADK_TARGET_SYSTEM_PHYTEC_IMX6
+	default y if ADK_TARGET_SYSTEM_SOLIDRUN_IMX6  || \
+		ADK_TARGET_SYSTEM_PHYTEC_IMX6
+	default n
+
+endmenu

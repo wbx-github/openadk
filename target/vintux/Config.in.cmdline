@@ -1,0 +1,15 @@
+# This file is part of the OpenADK project. OpenADK is copyrighted
+# material, please see the LICENCE file in the top-level directory.
+
+config ADK_VINTUX_TARGET_CMDLINE
+	string "Kernel commandline"
+	depends on !ADK_TARGET_NO_KERNEL
+	default "fbcon=rotate:1" if ADK_TARGET_SYSTEM_SHARP_ZAURUS
+	default "geodewdt.nowayout=1" if ADK_TARGET_MODEL_PCENGINES_ALIX1C
+	default "kinetis_platform=k70-som" if ADK_TARGET_SYSTEM_KINETIS_K70
+	default "metag_da.console_poll=1" if ADK_TARGET_SYSTEM_QEMU_METAG
+	default "earlyprintk=uart8250-32bit,0x99600000" if ADK_TARGET_SYSTEM_ANDES_AG101P
+	default "earlycon noiotrap" if ADK_TARGET_SYSTEM_NUMATO_MIMASV2
+	default "powersave=off nohz=off" if ADK_TARGET_SYSTEM_QEMU_PPC64
+	default "serdes=0xba038000,61,250000000" if ADK_TARGET_SYSTEM_WD_N900_CENTRAL
+	default ""

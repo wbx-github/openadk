@@ -1,0 +1,165 @@
+# This file is part of the OpenADK project. OpenADK is copyrighted
+# material, please see the LICENCE file in the top-level directory.
+
+config ADK_VINTUX_KERNEL_MISC_DEVICES
+	bool
+
+config ADK_VINTUX_KERNEL_MFD_SYSCON
+	bool
+
+config ADK_VINTUX_KERNEL_OF
+	bool
+
+config ADK_VINTUX_KERNEL_COMMON_CLK
+	bool
+
+config ADK_VINTUX_KERNEL_FIRMWARE_IN_KERNEL
+	bool 
+	default y if ADK_VINTUX_KERNEL_R8169 && ADK_VINTUX_KERNEL_ROOT_NFS
+	default y if ADK_TARGET_SYSTEM_OLPC_XO_1
+	default n
+
+config ADK_VINTUX_KERNEL_EXTRA_FIRMWARE
+	string
+	default "rtl8168e-2.fw" if ADK_VINTUX_KERNEL_R8169 && ADK_VINTUX_KERNEL_ROOT_NFS
+	default "usb8388.bin" if ADK_TARGET_SYSTEM_OLPC_XO_1
+	default ""
+
+config ADK_VINTUX_KERNEL_EXTRA_FIRMWARE_DIR
+	string 
+	default "firmware"
+
+config ADK_VINTUX_KERNEL_FW_LOADER_USER_HELPER
+	bool
+
+config ADK_VINTUX_KERNEL_KEYS
+	bool
+
+config ADK_VINTUX_KERNEL_SBUS
+	bool
+
+config ADK_VINTUX_KERNEL_FIQ
+	bool
+
+config ADK_VINTUX_KERNEL_FSL_OTP
+	bool
+	depends on ADK_TARGET_SYSTEM_SOLIDRUN_IMX6  || \
+		ADK_TARGET_SYSTEM_PHYTEC_IMX6
+	default y if ADK_TARGET_SYSTEM_SOLIDRUN_IMX6  || \
+		ADK_TARGET_SYSTEM_PHYTEC_IMX6
+	default n
+
+config ADK_VINTUX_KERNEL_IMX_WEIM
+	bool
+	depends on ADK_TARGET_SYSTEM_SOLIDRUN_IMX6  || \
+		ADK_TARGET_SYSTEM_PHYTEC_IMX6
+	default y if ADK_TARGET_SYSTEM_SOLIDRUN_IMX6  || \
+		ADK_TARGET_SYSTEM_PHYTEC_IMX6
+	default n
+
+config ADK_VINTUX_KERNEL_INTEL_IOMMU
+        bool
+
+config ADK_VINTUX_KERNEL_IOMMU_API
+        bool
+
+config ADK_VINTUX_KERNEL_IOMMU_IOVA
+        bool
+
+config ADK_VINTUX_KERNEL_DMAR_TABLE
+        bool
+
+menu "Miscellaneous devices support"
+
+source "target/vintux/config/Config.in.rtc"
+source "target/vintux/config/Config.in.leds"
+source "target/vintux/config/Config.in.watchdog"
+source "target/vintux/config/Config.in.thermal"
+source "target/vintux/config/Config.in.i2c"
+source "target/vintux/config/Config.in.spi"
+source "target/vintux/config/Config.in.regmap"
+source "target/vintux/config/Config.in.regulator"
+source "target/vintux/config/Config.in.gpio"
+source "target/vintux/config/Config.in.dma"
+source "target/vintux/config/Config.in.clock"
+source "target/vintux/config/Config.in.mailbox"
+source "target/vintux/config/Config.in.power"
+source "target/vintux/config/Config.in.lib"
+
+config ADK_VINTUX_KERNEL_PWM
+	bool
+
+config ADK_VINTUX_KERNEL_PWM_IMX
+	bool
+	select ADK_VINTUX_KERNEL_PWM
+	depends on ADK_TARGET_SYSTEM_SOLIDRUN_IMX6  || \
+		ADK_TARGET_SYSTEM_PHYTEC_IMX6
+	default y if ADK_TARGET_SYSTEM_SOLIDRUN_IMX6  || \
+		ADK_TARGET_SYSTEM_PHYTEC_IMX6
+	default n
+
+config ADK_VINTUX_KERNEL_KEXEC
+	bool "Add KEXEC syscall"
+	help
+	  You need also kexec-tools to benefit from it.	
+
+config ADK_VINTUX_KERNEL_PARPORT
+	tristate "Generic parallel port support"
+	depends on ADK_TARGET_WITH_PP
+	help
+	  Kernel module for generic parallel port support.
+
+config ADK_VINTUX_KERNEL_PARPORT_PC
+	tristate "PC style parallel port support"
+	depends on ADK_VINTUX_KERNEL_PARPORT
+	help
+	  Kernel module for PC style parallel port support.
+
+config ADK_VINTUX_KERNEL_PLIP
+	tristate "PLIP (internet over parallel port)"
+	depends on ADK_VINTUX_KERNEL_PARPORT
+	select ADK_VINTUX_KERNEL_PARPORT_PC
+	help
+	  PLIP: IPv4 over parallel port, using a Turbo Laplink
+	  (crossed null-printer) cable. Drivers exist for DOS
+	  (from Crynwr), Linux 2.x (protocol changed and is no
+	  longer compatible with Linux 1.x), FreeBSD and MirBSD.
+	  This will enlarge your kernel by about 8 KiB.
+
+config ADK_VINTUX_KERNEL_PRINTER
+	tristate "Line printer support"
+	depends on ADK_VINTUX_KERNEL_PARPORT
+	select ADK_VINTUX_KERNEL_PARPORT_PC
+	help
+	  Kernel module for line printer support
+
+config ADK_VINTUX_KERNEL_PPDEV
+	tristate "Userland parallel port driver"
+	depends on ADK_VINTUX_KERNEL_PARPORT
+	select ADK_VINTUX_KERNEL_PARPORT_PC
+	help
+	  Kernel module for userland parallel port access
+
+config ADK_VINTUX_KERNEL_FW_LOADER
+	tristate "Userspace firmware loading support"
+	depends on !ADK_TARGET_SYSTEM_SHARP_ZAURUS
+	help
+	  This may be necessary when using drivers which require
+	  loading of external firmware files.
+
+config ADK_VINTUX_KERNEL_EEPROM_93CX6
+	tristate "93cx6 eeprom support"
+	depends on ADK_VINTUX_KERNEL_MAC80211
+	select ADK_VINTUX_KERNEL_MISC_DEVICES
+
+config ADK_VINTUX_KERNEL_IOMMU_SUPPORT
+	bool "IOMMU support for Intel"
+	select ADK_VINTUX_KERNEL_PCI_MSI
+	select ADK_VINTUX_KERNEL_INTEL_IOMMU
+	select ADK_VINTUX_KERNEL_IOMMU_API
+	select ADK_VINTUX_KERNEL_IOMMU_IOVA
+	select ADK_VINTUX_KERNEL_DMAR_TABLE
+	depends on ADK_TARGET_WITH_IOMMU
+	default y
+ 
+endmenu

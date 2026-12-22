@@ -1,0 +1,33 @@
+# This file is part of the OpenADK project. OpenADK is copyrighted
+# material, please see the LICENCE file in the top-level directory.
+
+source target/vintux/config/Config.in.kernel
+source target/vintux/config/Config.in.cpu
+source target/vintux/config/Config.in.bus
+source target/vintux/config/Config.in.block
+source target/vintux/config/Config.in.flash
+source target/vintux/config/Config.in.fs
+source target/vintux/config/Config.in.netdevice
+source target/vintux/config/Config.in.usb
+source target/vintux/config/Config.in.serial
+source target/vintux/config/Config.in.graphics
+source target/vintux/config/Config.in.input
+source target/vintux/config/Config.in.pcmcia
+source target/vintux/config/Config.in.network
+source target/vintux/config/Config.in.netfilter
+source target/vintux/config/Config.in.audio
+source target/vintux/config/Config.in.multimedia
+source target/vintux/config/Config.in.crypto
+source target/vintux/config/Config.in.security
+source target/vintux/config/Config.in.misc
+source target/vintux/config/Config.in.arc
+source target/vintux/config/Config.in.arm
+source target/vintux/config/Config.in.m68k
+source target/vintux/config/Config.in.mips
+source target/vintux/config/Config.in.xtensa
+source target/vintux/config/Config.in.pm
+source target/vintux/config/Config.in.kvm
+source target/vintux/config/Config.in.virtio
+source target/vintux/config/Config.in.debug
+source target/vintux/config/Config.in.compat
+source target/vintux/config/Config.in.hpjornada

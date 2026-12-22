@@ -1,0 +1,12 @@
+# This file is part of the OpenADK project. OpenADK is copyrighted
+# material, please see the LICENCE file in the top-level directory.
+
+menu "Filesystem options"
+
+config ADK_VINTUX_KERNEL_DNOTIFY
+	bool "Enable DNOTIFY"
+
+config ADK_VINTUX_KERNEL_FANOTIFY
+	bool "Enable FANOTIFY"
+
+endmenu

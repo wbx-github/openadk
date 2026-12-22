@@ -1,0 +1,336 @@
+# This file is part of the OpenADK project. OpenADK is copyrighted
+# material, please see the LICENCE file in the top-level directory.
+
+config ADK_VINTUX_KERNEL_EXPERIMENTAL
+	bool
+	default y
+
+config ADK_VINTUX_KERNEL_MODULE_COMPRESS_NONE
+	bool
+	default y
+
+config ADK_VINTUX_KERNEL_STAGING
+	bool
+
+config ADK_VINTUX_KERNEL_CGROUP_CPUACCT
+	bool
+
+config ADK_VINTUX_KERNEL_CGROUP_DEVICE
+	bool
+
+config ADK_VINTUX_KERNEL_CGROUP_SCHED
+	bool
+
+config ADK_VINTUX_KERNEL_CGROUPS
+	bool
+
+config ADK_VINTUX_KERNEL_NAMESPACES
+	bool
+
+config ADK_VINTUX_KERNEL_UTS_NS
+	bool
+
+config ADK_VINTUX_KERNEL_FHANDLE
+	bool
+
+config ADK_VINTUX_KERNEL_AUDIT
+	bool
+
+config ADK_VINTUX_KERNEL_RESET_CONTROLLER
+        bool
+
+config ADK_VINTUX_KERNEL_BLK_DEV_INITRD
+	bool
+
+config ADK_VINTUX_KERNEL_BLK_DEV_RAM
+	bool
+
+config ADK_VINTUX_KERNEL_NETWORK_FILESYSTEMS
+	bool
+
+config ADK_VINTUX_KERNEL_IP_PNP
+	bool
+
+config ADK_VINTUX_KERNEL_IP_PNP_DHCP
+	bool
+
+config ADK_VINTUX_KERNEL_ROOT_NFS
+	bool
+
+config ADK_VINTUX_KERNEL_NFS_COMMON
+	bool
+
+config ADK_VINTUX_KERNEL_64BIT
+	bool
+	default y if ADK_LINUX_64
+
+# ARM specific
+config ADK_VINTUX_KERNEL_AEABI
+	bool
+	default y if ADK_TARGET_ARCH_ARM
+
+config ADK_VINTUX_KERNEL_ARM_THUMB
+	bool
+
+config ADK_VINTUX_KERNEL_THUMB2_KERNEL
+	bool
+
+# endianess
+config ADK_VINTUX_KERNEL_CPU_BIG_ENDIAN
+	bool
+	default y if ADK_TARGET_BIG_ENDIAN
+
+config ADK_VINTUX_KERNEL_CPU_LITTLE_ENDIAN
+	bool
+	default y if ADK_TARGET_LITTLE_ENDIAN
+
+menu "Kernel options"
+
+config ADK_VINTUX_KERNEL_MODULE_UNLOAD
+	bool "Module unloading"
+
+config ADK_VINTUX_KERNEL_HOTPLUG
+	bool
+
+config ADK_VINTUX_KERNEL_DEVTMPFS
+	bool
+
+config ADK_VINTUX_KERNEL_DEVTMPFS_MOUNT
+	bool
+	select ADK_VINTUX_KERNEL_HOTPLUG
+
+config ADK_VINTUX_KERNEL_UEVENT_HELPER
+	bool
+	depends on ADK_RUNTIME_DEV_MDEV
+	default y if ADK_RUNTIME_DEV_MDEV
+
+config ADK_VINTUX_KERNEL_UEVENT_HELPER_PATH
+	string
+	default "/sbin/mdev"
+	depends on ADK_RUNTIME_DEV_MDEV
+
+config ADK_VINTUX_KERNEL_BINFMT_ELF
+	bool
+	default y if ADK_TARGET_BINFMT_ELF
+
+config ADK_VINTUX_KERNEL_BINFMT_ELF_FDPIC
+	bool
+	default y if ADK_TARGET_BINFMT_FDPIC
+	default y if !ADK_TARGET_WITH_MMU && ADK_TARGET_BINFMT_ELF
+
+config ADK_VINTUX_KERNEL_BINFMT_FLAT
+	bool
+	default y if ADK_TARGET_BINFMT_FLAT
+
+config ADK_VINTUX_KERNEL_BINFMT_SHARED_FLAT
+	bool
+	default y if ADK_TARGET_BINFMT_FLAT_SHARED
+
+config ADK_VINTUX_KERNEL_MMU
+	bool
+
+config ADK_VINTUX_KERNEL_VFP
+	bool
+	default y if ADK_TARGET_CPU_WITH_FPU_VFP
+
+config ADK_VINTUX_KERNEL_VFPv3
+	bool
+	select ADK_VINTUX_KERNEL_VFP
+	default y if ADK_TARGET_CPU_WITH_FPU_VFPV3 || ADK_TARGET_CPU_WITH_FPU_VFPV4
+
+config ADK_VINTUX_KERNEL_NEON
+	bool
+	default y if ADK_TARGET_ARCH_ARM_WITH_NEON
+
+config ADK_VINTUX_KERNEL_KERNEL_MODE_NEON
+	bool
+	default y if ADK_TARGET_ARCH_ARM_WITH_NEON
+
+config ADK_VINTUX_KERNEL_MIPS_FP_SUPPORT
+	bool
+	default y
+
+choice
+prompt "preemptive mode"
+depends on ADK_TARGET_OS_VINTUX
+
+config ADK_VINTUX_KERNEL_PREEMPT_NONE
+	bool "No Forced Preemption (Server)"
+	help
+	  No preemption of kernel code; smallest and fastest kernel, but
+	  with higher latencies. Useful for space constrained systems.
+
+config ADK_VINTUX_KERNEL_PREEMPT
+	bool "Preemptible Kernel (Low-Latency Desktop)"
+	select ADK_VINTUX_KERNEL_HIGH_RES_TIMERS
+
+config ADK_VINTUX_KERNEL_PREEMPT_LAZY
+	bool "Scheduler controlled preemption model"
+	select ADK_VINTUX_KERNEL_HIGH_RES_TIMERS
+
+endchoice
+
+config ADK_VINTUX_KERNEL_PREEMPT_RT
+	bool "Fully Preemptible Kernel (RealTime)"
+	select ADK_VINTUX_KERNEL_HIGH_RES_TIMERS
+	depends on !ADK_VINTUX_KERNEL_OPROFILE
+	depends on ADK_TARGET_OS_VINTUX
+        help
+	  Fully Preemptible Kernel (RealTime)
+
+config ADK_VINTUX_KERNEL_HIGH_RES_TIMERS
+	bool "Enable high resolution timers"
+
+choice
+prompt "tick configuration"
+
+config ADK_VINTUX_KERNEL_NO_HZ_IDLE
+	bool "no HZ IDLE, dynamic tick"
+
+config ADK_VINTUX_KERNEL_NO_HZ_FULL
+	bool "no HZ FULL, dynamic tick"
+
+config ADK_VINTUX_KERNEL_HZ_PERIODIC
+	bool "periodic tick"
+
+endchoice
+
+choice
+prompt "HZ"
+depends on ADK_VINTUX_KERNEL_HZ_PERIODIC
+
+config ADK_VINTUX_KERNEL_HZ_100
+	bool "100 HZ"
+
+config ADK_VINTUX_KERNEL_HZ_500
+	bool "500 HZ"
+
+config ADK_VINTUX_KERNEL_HZ_1000
+	bool "1000 HZ"
+
+endchoice
+
+config ADK_TARGET_NO_CMDLINE
+	bool "Do not builtin any kernel cmdline"
+	help
+	  No kernel command line modifictaion is done.
+
+config ADK_VINTUX_KERNEL_SMP
+	bool "Enable symmetric multi processing"
+	depends on ADK_TARGET_WITH_SMP || ADK_TARGET_QEMU
+	default y if ADK_TARGET_WITH_SMP
+	default n
+	help
+	  Enable symmetric multi processing support.
+
+config ADK_VINTUX_KERNEL_HIGHMEM
+	bool "Enable high memory"
+	# produces broken kernel on bcm28xx
+	depends on !ADK_TARGET_BOARD_BCM28XX && !ADK_TARGET_SYSTEM_MICROCHIP_PIC32
+	default y if ADK_TARGET_MODEL_CUBOX_I4PRO
+	default y if ADK_TARGET_MODEL_CUBOX_I2ULTRA
+	default y if ADK_TARGET_MODEL_CUBOX_I2EX
+	default y if ADK_TARGET_SYSTEM_PCENGINES_APU
+	default n
+	help
+	  Enable high memory support.
+
+config ADK_VINTUX_KERNEL_CC_OPTIMIZE_FOR_SIZE
+	bool "Optimize for size"
+	# does not boot in qemu-microblaze
+	depends on !ADK_TARGET_ARCH_MICROBLAZE && \
+		   !ADK_TARGET_ARCH_RISC64 && \
+		   !ADK_TARGET_ARCH_KVX
+	default y
+
+config ADK_VINTUX_KERNEL_IKCONFIG
+	tristate
+
+config ADK_VINTUX_KERNEL_IKCONFIG_PROC
+	bool "Enable access to .config through /proc/config.gz"
+	select ADK_VINTUX_KERNEL_IKCONFIG
+	default n
+
+config ADK_VINTUX_KERNEL_BSD_PROCESS_ACCT
+	bool "BSD Process Accounting"
+	default n
+
+config ADK_VINTUX_KERNEL_NAMESPACES
+	bool
+	default n
+
+config ADK_VINTUX_KERNEL_GENERIC_VDSO_TIME_NS
+	bool
+	default n
+
+config ADK_VINTUX_KERNEL_USER_NS
+	bool "User namespace"
+	select ADK_VINTUX_KERNEL_NAMESPACES
+	default n
+
+config ADK_VINTUX_KERNEL_NET_NS
+	bool "Network namespace"
+	select ADK_VINTUX_KERNEL_NAMESPACES
+	default n
+
+config ADK_VINTUX_KERNEL_TIME_NS
+	bool "Time namespace"
+	select ADK_VINTUX_KERNEL_NAMESPACES
+	select ADK_VINTUX_KERNEL_GENERIC_VDSO_TIME_NS
+	default n
+
+config ADK_VINTUX_KERNEL_BPF
+	bool
+	default n
+
+config ADK_VINTUX_KERNEL_BPF_SYSCALL
+	bool "Enable bpf() syscall"
+	select ADK_VINTUX_KERNEL_BPF
+	default n
+
+config ADK_VINTUX_KERNEL_WATCH_QUEUE
+	bool "General notification queue"
+	default n
+
+config ADK_VINTUX_KERNEL_MEMCG
+	bool
+	default n
+
+config ADK_VINTUX_KERNEL_BLK_CGROUP
+	bool
+	default n
+
+config ADK_VINTUX_KERNEL_CGROUP_SCHED
+	bool
+	default n
+
+config ADK_VINTUX_KERNEL_CGROUP_PIDS
+	bool
+	default n
+
+config ADK_VINTUX_KERNEL_CGROUPS
+	bool "Control group support"
+	select ADK_VINTUX_KERNEL_MEMCG
+	select ADK_VINTUX_KERNEL_BLK_CGROUP
+	select ADK_VINTUX_KERNEL_CGROUP_SCHED
+	select ADK_VINTUX_KERNEL_CGROUP_PIDS
+	default n
+
+choice
+prompt "Page size"
+depends on ADK_TARGET_ARCH_MIPS64
+default ADK_VINTUX_KERNEL_PAGE_SIZE_16KB if ADK_TARGET_SYSTEM_LEMOTE_YEELONG
+default ADK_VINTUX_KERNEL_PAGE_SIZE_4KB
+
+config ADK_VINTUX_KERNEL_PAGE_SIZE_4KB
+	bool "4kB"
+
+config ADK_VINTUX_KERNEL_PAGE_SIZE_16KB
+	bool "16kB"
+
+config ADK_VINTUX_KERNEL_PAGE_SIZE_64KB
+	bool "64kB"
+
+endchoice
+
+endmenu

@@ -1,6 +1,6 @@
 config ADK_APPLIANCE_DEVELOPMENT
 	bool "development appliance"
-	depends on ADK_TARGET_OS_LINUX
+	depends on ADK_TARGET_OS_LINUX || ADK_TARGET_OS_VINTUX
 	select ADK_PACKAGE_GCC
 	select ADK_PACKAGE_GXX
 	select ADK_PACKAGE_BINUTILS

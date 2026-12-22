@@ -1,0 +1,586 @@
+# This file is part of the OpenADK project. OpenADK is copyrighted
+# material, please see the LICENCE file in the top-level directory.
+
+menu "Ethernet network devices support"
+depends on ADK_TARGET_WITH_NETDEVICE \
+	|| ADK_TARGET_GENERIC
+
+config ADK_VINTUX_KERNEL_NET_ETHERNET
+	bool
+	default y
+
+config ADK_VINTUX_KERNEL_NET_CADENCE
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_CADENCE
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_ARC
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_AMD
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_ATHEROS
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_BROADCOM
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_DAVICOM
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_DEC
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_IBM
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_INTEL
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_FARADAY
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_FREESCALE
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_NATSEMI
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_8390
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_REALTEK
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_MARVELL
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_SEEQ
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_SGI
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_TI
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_VIA
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_SMSC
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_STMICRO
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_SUN
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_XILINX
+	bool
+
+config ADK_VINTUX_KERNEL_NET_VENDOR_XSCALE
+	select ADK_VINTUX_KERNEL_NET_VENDOR_INTEL
+	bool
+
+config ADK_VINTUX_KERNEL_NET_TULIP
+	bool
+
+config ADK_VINTUX_KERNEL_NET_PTP_CLASSIFY
+	bool
+
+config ADK_VINTUX_KERNEL_PHYLIB
+	bool
+
+config ADK_VINTUX_KERNEL_MII
+	bool
+
+config ADK_VINTUX_KERNEL_ETRAX_HAVE_PHY
+	bool
+
+config ADK_VINTUX_KERNEL_NET_PCI
+	bool
+
+config ADK_VINTUX_KERNEL_NET_ETHERNET
+	bool
+
+config ADK_VINTUX_KERNEL_NETDEV_1000
+	bool
+
+config ADK_VINTUX_KERNEL_VIA_RHINE_MMIO
+	bool
+
+config ADK_VINTUX_KERNEL_DWMAC_GENERIC
+	bool
+
+config ADK_VINTUX_KERNEL_DWMAC_SUNXI
+	bool
+
+config ADK_VINTUX_KERNEL_DWMAC_ROCKCHIP
+	bool
+
+config ADK_VINTUX_KERNEL_STMMAC_PLATFORM
+	bool
+
+config ADK_VINTUX_KERNEL_LXT_PHY
+	bool
+
+config ADK_VINTUX_KERNEL_AT803X_PHY
+	tristate
+	select ADK_VINTUX_KERNEL_PHYLIB
+
+config ADK_VINTUX_KERNEL_MICREL_PHY
+	bool
+
+config ADK_VINTUX_KERNEL_DM9000_FORCE_SIMPLE_PHY_POLL
+	bool
+
+config ADK_VINTUX_KERNEL_BCMGENET
+	tristate "Broadcom GENET internal MAC support"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_BROADCOM
+	depends on ADK_TARGET_SYSTEM_RASPBERRY_PI4 || \
+		   ADK_TARGET_SYSTEM_RASPBERRY_PI4_64
+	default y if ADK_TARGET_SYSTEM_RASPBERRY_PI4 || \
+		     ADK_TARGET_SYSTEM_RASPBERRY_PI4_64
+	default n
+	help
+	  Broadcom GENET internal MAC support
+
+config ADK_VINTUX_KERNEL_DE2104X
+	tristate "DE2104X ethernet driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_DEC
+	select ADK_VINTUX_KERNEL_NET_TULIP
+	default n
+	help
+	  DEC Tulip ethernet driver.
+
+config ADK_VINTUX_KERNEL_FEC
+	tristate "FEC ethernet driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_FREESCALE
+	select ADK_VINTUX_KERNEL_AT803X_PHY
+	depends on ADK_TARGET_SYSTEM_SOLIDRUN_IMX6 || \
+		   ADK_TARGET_SYSTEM_QEMU_M68K_MCF5208 || \
+		   ADK_TARGET_SYSTEM_KINETIS_K70  || \
+		   ADK_TARGET_SYSTEM_PHYTEC_IMX6
+	default y if ADK_TARGET_SYSTEM_SOLIDRUN_IMX6  || \
+		     ADK_TARGET_SYSTEM_PHYTEC_IMX6
+	default y if ADK_TARGET_SYSTEM_QEMU_M68K_MCF5208
+	default n
+	help
+	  FEC ethernet driver
+
+config ADK_VINTUX_KERNEL_IXP4XX_ETH
+	tristate "IXP4XX ethernet driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_XSCALE
+	select ADK_VINTUX_KERNEL_NET_PCI
+	select ADK_VINTUX_KERNEL_PHYLIB
+	select ADK_VINTUX_KERNEL_MII
+	select ADK_VINTUX_KERNEL_NET_PTP_CLASSIFY
+	depends on ADK_TARGET_SYSTEM_LINKSYS_NSLU2
+	default y if ADK_TARGET_SYSTEM_LINKSYS_NSLU2
+	default n
+	help
+	  IXP4XX ethernet driver
+
+config ADK_VINTUX_KERNEL_KINETIS_MAC
+	bool "Kinetis ethernet driver"
+	select ADK_VINTUX_KERNEL_NET_ETHERNET
+	select ADK_VINTUX_KERNEL_NET_VENDOR_FREESCALE
+	select ADK_VINTUX_KERNEL_FEC
+	select ADK_VINTUX_KERNEL_PHYLIB
+	select ADK_VINTUX_KERNEL_MICREL_PHY
+	select ADK_VINTUX_KERNEL_MII
+	depends on ADK_TARGET_SYSTEM_KINETIS_K70
+	default y if ADK_TARGET_SYSTEM_KINETIS_K70
+	default n
+	help
+	  Ethernet driver for Kinetis K70
+
+config ADK_VINTUX_KERNEL_KORINA
+	tristate "Korina ethernet driver"
+	depends on ADK_TARGET_SYSTEM_MIKROTIK_RB532
+	default y if ADK_TARGET_SYSTEM_MIKROTIK_RB532
+	default n
+	help
+	  Korina ethernet driver
+
+config ADK_VINTUX_KERNEL_USB_NET_SMSC95XX
+	tristate "SMSC95XX USB ethernet driver"
+	select ADK_VINTUX_KERNEL_USB_NET_DRIVERS
+	select ADK_VINTUX_KERNEL_USB_USBNET
+	depends on ADK_TARGET_SYSTEM_RASPBERRY_PI \
+		|| ADK_TARGET_SYSTEM_RASPBERRY_PI0 \
+		|| ADK_TARGET_SYSTEM_RASPBERRY_PI2 \
+		|| ADK_TARGET_SYSTEM_RASPBERRY_PI3 \
+		|| ADK_TARGET_SYSTEM_RASPBERRY_PI3_64
+	default y if ADK_TARGET_SYSTEM_RASPBERRY_PI
+	default y if ADK_TARGET_SYSTEM_RASPBERRY_PI0
+	default y if ADK_TARGET_SYSTEM_RASPBERRY_PI2
+	default y if ADK_TARGET_SYSTEM_RASPBERRY_PI3
+	default y if ADK_TARGET_SYSTEM_RASPBERRY_PI3_64
+	default n
+	help
+	  USB SMSC95XX ethernet driver
+
+config ADK_VINTUX_KERNEL_USB_LAN78XX
+	tristate "Microchip LAN78XX"
+	select ADK_VINTUX_KERNEL_USB_NET_DRIVERS
+	select ADK_VINTUX_KERNEL_USB_USBNET
+	depends on ADK_TARGET_SYSTEM_RASPBERRY_PI3 \
+		|| ADK_TARGET_SYSTEM_RASPBERRY_PI3_64
+	default y if ADK_TARGET_SYSTEM_RASPBERRY_PI3
+	default y if ADK_TARGET_SYSTEM_RASPBERRY_PI3_64
+	default n
+	help
+	  Microchip LAN78XX Based USB Ethernet Adapters.
+
+config ADK_VINTUX_KERNEL_SMC91X
+	tristate "SMC91X ethernet driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_SMSC
+	select ADK_VINTUX_KERNEL_GPIOLIB
+	depends on ADK_TARGET_SYSTEM_QEMU_ARM_VERSATILEPB || \
+		   ADK_TARGET_SYSTEM_QEMU_ARM_REALVIEW_EB_MPCORE || \
+		   ADK_TARGET_SYSTEM_HITACHI_EDOSK2674
+	default y if ADK_TARGET_SYSTEM_QEMU_ARM_VERSATILEPB
+	default y if ADK_TARGET_SYSTEM_QEMU_ARM_REALVIEW_EB_MPCORE
+	default y if ADK_TARGET_SYSTEM_HITACHI_EDOSK2674
+	default n
+	help
+ 	  SMC91X ethernet driver
+
+config ADK_VINTUX_KERNEL_SMSC911X
+	tristate "SMC911X ethernet driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_SMSC
+	default y if ADK_TARGET_SYSTEM_QEMU_ARM_VEXPRESS_A9
+	default n
+	depends on ADK_TARGET_SYSTEM_QEMU_ARM_VEXPRESS_A9
+	help
+ 	  SMC911X ethernet driver
+
+config ADK_VINTUX_KERNEL_VIA_RHINE
+	tristate "VIA Rhine ethernet driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_VIA
+	select ADK_VINTUX_KERNEL_VIA_RHINE_MMIO
+	depends on ADK_TARGET_SYSTEM_MIKROTIK_RB532 \
+		|| ADK_TARGET_SYSTEM_PCENGINES_ALIX
+	default y if ADK_TARGET_SYSTEM_MIKROTIK_RB532
+	default y if ADK_TARGET_SYSTEM_PCENGINES_ALIX
+	default n
+	help
+	  VIA Rhine ethernet driver
+
+config ADK_VINTUX_KERNEL_VIA_VELOCITY
+	tristate "VIA velocity ethernet driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_VIA
+	default n
+	help
+	  VIA velocity ethernet driver
+
+config ADK_VINTUX_KERNEL_GIANFAR
+	tristate "Gianfar ethernet driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_FREESCALE
+	default n
+	help
+	  Gianfar ethernet driver
+
+config ADK_VINTUX_KERNEL_UCC_GETH
+	tristate "ucc_geth ethernet driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_FREESCALE
+	depends on ADK_TARGET_SYSTEM_MIKROTIK_RB333
+	default y if ADK_TARGET_SYSTEM_MIKROTIK_RB333
+	default n
+	help
+	  UCC_GETH ethernet driver
+
+config ADK_VINTUX_KERNEL_XILINX_AXI_EMAC
+	tristate "Xilinx AXI ethernet driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_XILINX
+	depends on ADK_TARGET_SYSTEM_QEMU_MICROBLAZE_ML605
+	default y if ADK_TARGET_SYSTEM_QEMU_MICROBLAZE_ML605
+	default n
+	help
+	  Xilinx AXI ethernet driver
+
+config ADK_VINTUX_KERNEL_XILINX_LL_TEMAC
+	tristate "Xilinx Temac ethernet driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_XILINX
+	depends on ADK_TARGET_SYSTEM_QEMU_PPC_VIRTEX_ML507
+	default y if ADK_TARGET_SYSTEM_QEMU_PPC_VIRTEX_ML507
+	default n
+	help
+	  Xilinx Temac ethernet driver
+	
+config ADK_VINTUX_KERNEL_XILINX_EMACLITE
+	tristate "Xilinx Emaclite ethernet driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_XILINX
+	depends on ADK_TARGET_SYSTEM_QEMU_MICROBLAZE_S3ADSP1800
+	default y if ADK_TARGET_SYSTEM_QEMU_MICROBLAZE_S3ADSP1800
+	default n
+	help
+	  Xilinx Emaclite ethernet driver
+
+config ADK_VINTUX_KERNEL_NE2K_PCI
+	tristate "NE2000 PCI driver"
+	select ADK_VINTUX_KERNEL_NET_PCI
+	select ADK_VINTUX_KERNEL_NET_VENDOR_NATSEMI
+	select ADK_VINTUX_KERNEL_NET_VENDOR_8390
+	select ADK_VINTUX_KERNEL_MII
+	depends on ADK_TARGET_WITH_PCI \
+		|| ADK_TARGET_GENERIC
+	default n
+	help
+	  NE2000 PCI driver
+
+config ADK_VINTUX_KERNEL_PCNET32
+	tristate "AMD PCNet32 PCI driver"
+	select ADK_VINTUX_KERNEL_NET_PCI
+	select ADK_VINTUX_KERNEL_MII
+	depends on ADK_TARGET_WITH_PCI \
+		|| ADK_TARGET_GENERIC
+	help
+	  AMD PCnet32 driver
+
+config ADK_VINTUX_KERNEL_8139CP
+	tristate "RTL8139C+ PCI driver"
+	select ADK_VINTUX_KERNEL_NET_PCI
+	select ADK_VINTUX_KERNEL_NET_VENDOR_REALTEK
+	select ADK_VINTUX_KERNEL_MII
+	depends on ADK_TARGET_WITH_PCI \
+		|| ADK_TARGET_SYSTEM_QEMU_SH \
+		|| ADK_TARGET_GENERIC
+	default y if ADK_TARGET_SYSTEM_QEMU_SH
+	default n
+	help
+	  RTL8139C+ pci driver
+
+config ADK_VINTUX_KERNEL_8139TOO
+	tristate "RTL8139 PCI driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_REALTEK
+	select ADK_VINTUX_KERNEL_NET_PCI
+	select ADK_VINTUX_KERNEL_MII
+	depends on ADK_TARGET_WITH_PCI \
+		|| ADK_TARGET_GENERIC
+	default y if ADK_TARGET_SYSTEM_LEMOTE_YEELONG
+	default n
+	help
+	  RTL8139 pci driver
+
+config ADK_VINTUX_KERNEL_E100
+	tristate "Intel(R) PRO/100+ driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_INTEL
+	select ADK_VINTUX_KERNEL_NET_PCI
+	select ADK_VINTUX_KERNEL_MII
+	depends on ADK_TARGET_WITH_PCI \
+		|| ADK_TARGET_GENERIC
+	help
+	  Intel(R) PRO/100+ cards kernel support
+
+config ADK_VINTUX_KERNEL_E1000
+	tristate "Intel(R) PRO/1000 Gigabit Ethernet driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_INTEL
+	select ADK_VINTUX_KERNEL_NETDEV_1000
+	depends on ADK_TARGET_WITH_PCI || \
+		ADK_TARGET_SYSTEM_QEMU_X86 || \
+		ADK_TARGET_SYSTEM_QEMU_X86_64 || \
+		ADK_TARGET_SYSTEM_QEMU_MIPS || \
+		ADK_TARGET_SYSTEM_QEMU_MIPS64 || \
+		ADK_TARGET_SYSTEM_QEMU_PPC_MACPPC || \
+		ADK_TARGET_SYSTEM_QEMU_PPC_BAMBOO || \
+		ADK_TARGET_SYSTEM_QEMU_PPC_MPC8544DS || \
+		ADK_TARGET_SYSTEM_QEMU_ALPHA || \
+		ADK_TARGET_SYSTEM_QEMU_HPPA || \
+		ADK_TARGET_SYSTEM_QEMU_SPARC64 || \
+		ADK_TARGET_GENERIC
+	default y if ADK_TARGET_SYSTEM_QEMU_X86
+	default y if ADK_TARGET_SYSTEM_QEMU_X86_64
+	default y if ADK_TARGET_SYSTEM_QEMU_MIPS
+	default y if ADK_TARGET_SYSTEM_QEMU_MIPS64
+	default y if ADK_TARGET_SYSTEM_QEMU_PPC_MACPPC
+	default y if ADK_TARGET_SYSTEM_QEMU_PPC_BAMBOO
+	default y if ADK_TARGET_SYSTEM_QEMU_PPC_MPC8544DS
+	default y if ADK_TARGET_SYSTEM_QEMU_ALPHA
+	default y if ADK_TARGET_SYSTEM_QEMU_HPPA
+	default y if ADK_TARGET_SYSTEM_QEMU_SPARC64
+	default n
+	help
+	  Intel(R) PRO/1000 gigabit ethernet driver
+
+config ADK_VINTUX_KERNEL_E1000E
+	tristate "Intel(R) PRO/1000e Gigabit Ethernet driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_INTEL
+	select ADK_VINTUX_KERNEL_NETDEV_1000
+	select ADK_VINTUX_KERNEL_FIRMWARE_IN_KERNEL
+	depends on ADK_TARGET_WITH_PCI || \
+		ADK_TARGET_GENERIC
+	default n
+	help
+	  Intel(R) PRO/1000e gigabit ethernet driver
+
+config ADK_VINTUX_KERNEL_SUNLANCE
+	tristate "AMD Sunlance Ethernet driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_AMD
+	depends on ADK_TARGET_WITH_PCI || ADK_TARGET_SYSTEM_QEMU_SPARC
+	default y if ADK_TARGET_SYSTEM_QEMU_SPARC
+	default n
+	help
+	  AMD Sunlance ethernet driver
+
+config ADK_VINTUX_KERNEL_IBMVETH
+	tristate "IBM Ethernet driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_IBM
+	depends on ADK_TARGET_WITH_PCI || ADK_TARGET_SYSTEM_QEMU_PPC64
+	default y if ADK_TARGET_SYSTEM_QEMU_PPC64
+	default n
+	help
+	  IBM ethernet driver
+
+config ADK_VINTUX_KERNEL_MACB
+	tristate "Cadence MACB network driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_CADENCE
+	select ADK_VINTUX_KERNEL_NET_CADENCE
+	depends on ADK_TARGET_CPU_AVR32 \
+		|| ADK_TARGET_SYSTEM_RASPBERRY_PI5 \
+		|| ADK_TARGET_SYSTEM_QEMU_ARM_XILINX_ZYNQ
+	default y if ADK_TARGET_SYSTEM_ATMEL_NGW100
+	default y if ADK_TARGET_SYSTEM_ATMEL_GRASSHOPPER
+	default y if ADK_TARGET_SYSTEM_QEMU_ARM_XILINX_ZYNQ
+	default y if ADK_TARGET_SYSTEM_RASPBERRY_PI5
+	default n
+	help
+	  Ethernet Driver for Atmel AT32 and AT91 parts. This driver
+	  also supports the Cadence GEM (Gigabit Ethernet MAC found
+	  in some ARM SoC devices).
+
+config ADK_VINTUX_KERNEL_MVNETA
+	tristate "Marvell Ethernet driver for Solidrun Clearfog"
+	select ADK_VINTUX_KERNEL_NETDEV_1000
+	select ADK_VINTUX_KERNEL_NET_VENDOR_MARVELL
+	depends on ADK_TARGET_SYSTEM_SOLIDRUN_CLEARFOG
+	default y if ADK_TARGET_SYSTEM_SOLIDRUN_CLEARFOG
+	default n
+	help
+	  Marvell Ethernet driver
+
+config ADK_VINTUX_KERNEL_TI_DAVINCI_MDIO
+	tristate "BeagleBone Back Davinci"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_TI
+	depends on ADK_TARGET_SYSTEM_BEAGLEBONE_BLACK
+	default y if ADK_TARGET_SYSTEM_BEAGLEBONE_BLACK
+	default n
+	help
+	  TI Davinci driver
+
+config ADK_VINTUX_KERNEL_SKY2
+	tristate "Marvell Yukon SKY2 driver"
+	select ADK_VINTUX_KERNEL_NETDEV_1000
+	select ADK_VINTUX_KERNEL_NET_VENDOR_MARVELL
+	depends on ADK_TARGET_WITH_PCI \
+		|| ADK_TARGET_GENERIC
+	default n
+	help
+	  Marvell Yukon SKY2 driver
+
+config ADK_VINTUX_KERNEL_R8169
+	tristate "RTL8169 driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_REALTEK
+	select ADK_VINTUX_KERNEL_NETDEV_1000
+	select ADK_VINTUX_KERNEL_MII
+	select ADK_VINTUX_KERNEL_FW_LOADER
+	select ADK_PACKAGE_REALTEK_FIRMWARE_WIRED
+	depends on ADK_TARGET_WITH_PCI \
+		|| ADK_TARGET_WITH_MINIPCI \
+		|| ADK_TARGET_GENERIC
+	default y if ADK_TARGET_SYSTEM_PCENGINES_APU
+	default n
+
+config ADK_VINTUX_KERNEL_ETRAX_ETHERNET
+	bool "ETRAX ethernet driver"
+	select ADK_VINTUX_KERNEL_ETRAX_HAVE_PHY
+	depends on ADK_TARGET_ARCH_CRIS
+	default y if ADK_TARGET_ARCH_CRIS
+	default n
+
+config ADK_VINTUX_KERNEL_MACSONIC
+	bool "MAC sonic ethernet driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_NATSEMI
+	depends on ADK_TARGET_SYSTEM_QEMU_M68K_Q800
+	default y if ADK_TARGET_SYSTEM_QEMU_M68K_Q800
+	default n
+
+config ADK_VINTUX_KERNEL_STMMAC_ETH
+	bool "Stmicro MAC ethernet driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_STMICRO
+	select ADK_VINTUX_KERNEL_STMMAC_PLATFORM
+	select ADK_VINTUX_KERNEL_DWMAC_SUNXI if ADK_TARGET_SYSTEM_BANANA_PRO \
+				      || ADK_TARGET_SYSTEM_ORANGE_PI0
+	select ADK_VINTUX_KERNEL_DWMAC_GENERIC if ADK_TARGET_SYSTEM_QEMU_CSKY
+	select ADK_VINTUX_KERNEL_DWMAC_GENERIC if ADK_TARGET_SYSTEM_SYNOPSYS_HSDK
+	select ADK_VINTUX_KERNEL_MICREL_PHY if ADK_TARGET_SYSTEM_SYNOPSYS_HSDK
+	select ADK_VINTUX_KERNEL_DWMAC_ROCKCHIP if ADK_TARGET_SYSTEM_ROCKPI4_PLUS
+	depends on ADK_TARGET_SYSTEM_BANANA_PRO \
+		|| ADK_TARGET_SYSTEM_ORANGE_PI0 \
+		|| ADK_TARGET_SYSTEM_QEMU_CSKY \
+		|| ADK_TARGET_SYSTEM_SYNOPSYS_HSDK \
+		|| ADK_TARGET_SYSTEM_ROCKPI4_PLUS
+	default y if ADK_TARGET_SYSTEM_BANANA_PRO
+	default y if ADK_TARGET_SYSTEM_ORANGE_PI0
+	default y if ADK_TARGET_SYSTEM_QEMU_CSKY
+	default y if ADK_TARGET_SYSTEM_SYNOPSYS_HSDK
+	default y if ADK_TARGET_SYSTEM_ROCKPI4_PLUS
+	default n
+
+config ADK_VINTUX_KERNEL_SUNGEM
+	bool "SUN GEM ethernet driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_SUN
+	default n
+
+config ADK_VINTUX_KERNEL_ETHOC
+	bool "OpenCore ethernet driver"
+	select ADK_VINTUX_KERNEL_PHYLIB
+	select ADK_VINTUX_KERNEL_MII
+	depends on ADK_TARGET_SYSTEM_QEMU_OR1K
+	default y if ADK_TARGET_SYSTEM_QEMU_OR1K
+	default n
+
+config ADK_VINTUX_KERNEL_FTMAC100
+	bool "Andes ethernet driver"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_FARADAY
+	depends on ADK_TARGET_SYSTEM_ANDES_AG101P
+	default y if ADK_TARGET_SYSTEM_ANDES_AG101P
+	default n
+
+config ADK_VINTUX_KERNEL_ATL1
+	tristate "Atheros/Attansic L1 Gigabit Ethernet support"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_ATHEROS
+	select ADK_VINTUX_KERNEL_MII
+	select ADK_VINTUX_KERNEL_CRC32
+	depends on ADK_TARGET_WITH_PCI \
+		|| ADK_TARGET_GENERIC
+	default n
+	help
+	  This driver supports the Atheros/Attansic L1 gigabit ethernet adapter.
+
+config ADK_VINTUX_KERNEL_ALTERA_TSE
+	tristate "Altera TSE ethernet driver"
+	select ADK_VINTUX_KERNEL_PHYLIB
+	depends on ADK_TARGET_SYSTEM_QEMU_NIOS2
+	default y if ADK_TARGET_SYSTEM_QEMU_NIOS2
+	default n
+	help
+	  This driver supports the NIOS2 ethernet chips.
+
+config ADK_VINTUX_KERNEL_DM9000
+	tristate "Davicom 9000"
+	select ADK_VINTUX_KERNEL_NET_VENDOR_DAVICOM
+	select ADK_VINTUX_KERNEL_GPIO_GENERIC_PLATFORM
+	select ADK_VINTUX_KERNEL_REGULATOR
+	select ADK_VINTUX_KERNEL_DM9000_FORCE_SIMPLE_PHY_POLL
+	depends on ADK_TARGET_SYSTEM_IMGTEC_CI20
+	default y if ADK_TARGET_SYSTEM_IMGTEC_CI20
+	default n
+	help
+	  Davicom 9000 ethernet driver.
+
+endmenu

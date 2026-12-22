@@ -1,0 +1,5 @@
+Package: kernel
+Priority: optional
+Section: sys
+Description: package for the Vintux Kernel
+

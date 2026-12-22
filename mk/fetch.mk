@@ -49,6 +49,19 @@ endif
 	touch ${_CHECKSUM_COOKIE}
 endif
 
+ifneq ($(strip ${FETCH_SCRIPT}),)
+# The package brings its own fetch script, call it with
+# <distfile> <name-version> <version> <sites>
+define FETCH_template
+$(1):
+	@PATH='$${HOST_PATH}' $${BASH} $${FETCH_SCRIPT} '$(1)' \
+		'$${PKG_NAME}-$${PKG_VERSION}' '$${PKG_VERSION}' \
+		$${PKG_SITES} $(DL_TRACE) || { \
+		echo >&2 "==> Fetching $${PKG_NAME} failed, use make v to see why"; \
+		exit 1; \
+	}
+endef
+else
 # GNU make's poor excuse for loops
 define FETCH_template
 $(1):
@@ -106,5 +119,6 @@ $(1):
 	esac; \
 	done
 endef
+endif
 
 $(foreach distfile,${FULLDISTFILES},$(eval $(call FETCH_template,$(distfile))))

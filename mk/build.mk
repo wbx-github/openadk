@@ -83,7 +83,12 @@ DEFCONFIG=		ADK_DEBUG=n \
 			ADK_LINUX_KERNEL_RT2X00_DEBUG=n \
 			ADK_LINUX_KERNEL_ATH5K_DEBUG=n \
 			ADK_LINUX_KERNEL_BUG=n \
-			ADK_LINUX_KERNEL_DEBUG_WITH_KGDB=n
+			ADK_LINUX_KERNEL_DEBUG_WITH_KGDB=n \
+			ADK_VINTUX_KERNEL_FB_CON_DECOR=n \
+			ADK_VINTUX_KERNEL_RT2X00_DEBUG=n \
+			ADK_VINTUX_KERNEL_ATH5K_DEBUG=n \
+			ADK_VINTUX_KERNEL_BUG=n \
+			ADK_VINTUX_KERNEL_DEBUG_WITH_KGDB=n
 
 noconfig_targets:=	menuconfig \
 			_config \
@@ -196,6 +201,13 @@ else
 	$(MAKE) -f mk/build.mk package/hostcompile toolchain/final target/config-prepare target/compile package_clean package/compile root_clean package/install target/install package_index
 endif
 endif
+ifeq ($(ADK_TARGET_OS_VINTUX),y)
+ifeq ($(ADK_TARGET_NO_KERNEL),y)
+	$(MAKE) -f mk/build.mk package/hostcompile toolchain/final package_clean package/compile root_clean package/install package_index
+else
+	$(MAKE) -f mk/build.mk package/hostcompile toolchain/final target/config-prepare target/compile package_clean package/compile root_clean package/install target/install package_index
+endif
+endif
 endif
 
 package_index:
@@ -250,13 +262,13 @@ kernelconfig:
 		ARCH=$(ADK_TARGET_KARCH) \
 		menuconfig
 
-ifeq ($(ADK_TARGET_LINUX_KERNEL_USE_CUSTOMCONFIG),y)
+ifeq ($(ADK_TARGET_$(KERNEL_OS)_KERNEL_USE_CUSTOMCONFIG),y)
 savekconfig:
-	@echo "Saving kernel configuration to $(ADK_TOPDIR)/$(ADK_TARGET_LINUX_KERNEL_CUSTOMCONFIG_PATH)"
-	$(CP) $(LINUX_DIR)/.config $(ADK_TOPDIR)/$(ADK_TARGET_LINUX_KERNEL_CUSTOMCONFIG_PATH)
+	@echo "Saving kernel configuration to $(ADK_TOPDIR)/$(ADK_TARGET_$(KERNEL_OS)_KERNEL_CUSTOMCONFIG_PATH)"
+	$(CP) $(LINUX_DIR)/.config $(ADK_TOPDIR)/$(ADK_TARGET_$(KERNEL_OS)_KERNEL_CUSTOMCONFIG_PATH)
 else
 savekconfig:
-	@echo "You have to enable ADK_TARGET_LINUX_KERNEL_USE_CUSTOMCONFIG to be able to save the current kernel configuration."
+	@echo "You have to enable ADK_TARGET_$(KERNEL_OS)_KERNEL_USE_CUSTOMCONFIG to be able to save the current kernel configuration."
 endif
 
 

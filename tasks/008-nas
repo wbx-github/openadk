@@ -22,7 +22,9 @@ config ADK_APPLIANCE_NAS
 	select ADK_RUNTIME_START_BUSYBOX_NTPD
 	select ADK_RUNTIME_START_BUSYBOX_SYSLOGD
 	select ADK_LINUX_KERNEL_DM_RAID m
+	select ADK_VINTUX_KERNEL_DM_RAID m if ADK_TARGET_OS_VINTUX
 	select ADK_LINUX_KERNEL_BLK_DEV_LOOP m
+	select ADK_VINTUX_KERNEL_BLK_DEV_LOOP m if ADK_TARGET_OS_VINTUX
 	help
 	  Create a NAS appliance, the typical file server at home providing
 	  content to workstations and media servers and backup space.

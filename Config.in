@@ -31,7 +31,7 @@ source "target/config/Config.in.addons"
 endmenu
 
 menu "C Library configuration"
-	visible if ADK_TARGET_OS_LINUX || ADK_TARGET_OS_BAREMETAL && !ADK_TARGET_CHOOSE_ARCH
+	visible if ADK_TARGET_OS_LINUX || ADK_TARGET_OS_VINTUX || ADK_TARGET_OS_BAREMETAL && !ADK_TARGET_CHOOSE_ARCH
 source "target/config/Config.in.libc"
 source "target/config/Config.in.threads"
 source "target/config/Config.in.binfmt"
@@ -44,17 +44,17 @@ source "target/config/Config.in.uclibc-ng"
 endmenu
 
 comment "After you saved your configuration once, you shouldn't change anything above"
-	depends on ADK_TARGET_OS_LINUX && !ADK_APPLIANCE_TOOLCHAIN && !ADK_TARGET_CHOOSE_ARCH
+	depends on (ADK_TARGET_OS_LINUX || ADK_TARGET_OS_VINTUX) && !ADK_APPLIANCE_TOOLCHAIN && !ADK_TARGET_CHOOSE_ARCH
 
 source "target/config/Config.in.tasks"
 
 menu "Firmware configuration"
-	visible if ADK_TARGET_OS_LINUX && !ADK_APPLIANCE_TOOLCHAIN && !ADK_TARGET_CHOOSE_ARCH
+	visible if (ADK_TARGET_OS_LINUX || ADK_TARGET_OS_VINTUX) && !ADK_APPLIANCE_TOOLCHAIN && !ADK_TARGET_CHOOSE_ARCH
 source "target/config/Config.in.rootfs"
 endmenu
 
 menu "Package selection"
-	visible if ADK_TARGET_OS_LINUX && !ADK_APPLIANCE_TOOLCHAIN && !ADK_TARGET_CHOOSE_ARCH
+	visible if (ADK_TARGET_OS_LINUX || ADK_TARGET_OS_VINTUX) && !ADK_APPLIANCE_TOOLCHAIN && !ADK_TARGET_CHOOSE_ARCH
 source "package/Config.in.auto.global"
 source "package/Config.in"
 menu "Package options"
@@ -63,9 +63,24 @@ endmenu
 endmenu
 
 menu "Runtime configuration"
-	visible if ADK_TARGET_OS_LINUX && !ADK_APPLIANCE_TOOLCHAIN && !ADK_TARGET_CHOOSE_ARCH
+	visible if (ADK_TARGET_OS_LINUX || ADK_TARGET_OS_VINTUX) && !ADK_APPLIANCE_TOOLCHAIN && !ADK_TARGET_CHOOSE_ARCH
 source "target/config/Config.in.runtime"
 endmenu
+
+if ADK_TARGET_OS_VINTUX
+menu "Vintux Kernel configuration"
+	visible if ADK_TARGET_OS_VINTUX && !ADK_TARGET_CHOOSE_ARCH
+source "target/vintux/Config.in.kernelversion"
+source "target/vintux/Config.in.kernelcfg"
+source "target/vintux/Config.in.compression"
+source "target/vintux/Config.in.cmdline"
+
+menu "Advanced Vintux Kernel configuration"
+	visible if ADK_TARGET_OS_VINTUX && ADK_TARGET_KERNEL_CUSTOMISING && !ADK_APPLIANCE_TOOLCHAIN && !ADK_TARGET_CHOOSE_ARCH && !ADK_TARGET_VINTUX_KERNEL_USE_DEFCONFIG && !ADK_TARGET_VINTUX_KERNEL_USE_CUSTOMCONFIG && !ADK_TARGET_NO_KERNEL
+source "target/vintux/Config.in"
+endmenu
+endmenu
+endif
 
 menu "Linux Kernel configuration"
 	visible if ADK_TARGET_OS_LINUX && !ADK_TARGET_CHOOSE_ARCH

@@ -836,6 +836,7 @@ int main() {
 					val = strtok_r(hvalue, " ", &saveptr);
 					while (val != NULL) { 
 						fprintf(cfg, "\tselect ADK_LINUX_KERNEL_%s\n", toupperstr(val));
+						fprintf(cfg, "\tselect ADK_VINTUX_KERNEL_%s if ADK_TARGET_OS_VINTUX\n", toupperstr(val));
 						val = strtok_r(NULL, " ", &saveptr);
 					}
 				}
@@ -944,6 +945,7 @@ int main() {
 					token = strtok(pkg_kdepends, " ");
 					while (token != NULL) {
 						fprintf(cfg, "\tselect ADK_LINUX_KERNEL_%s m if ADK_TARGET_OS_LINUX\n", toupperstr(token));
+						fprintf(cfg, "\tselect ADK_VINTUX_KERNEL_%s m if ADK_TARGET_OS_VINTUX\n", toupperstr(token));
 						token = strtok(NULL, " ");
 					}
 					free(pkg_kdepends);
