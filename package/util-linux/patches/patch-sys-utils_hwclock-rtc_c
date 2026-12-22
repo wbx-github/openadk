@@ -1,0 +1,17 @@
+--- util-linux-2.42.4.orig/sys-utils/hwclock-rtc.c	2026-08-04 12:59:56.492679751 +0200
++++ util-linux-2.42.4/sys-utils/hwclock-rtc.c	2026-12-22 12:41:26.341487372 +0100
+@@ -556,6 +556,14 @@
+ 	return rc;
+ }
+ 
++/* added in Linux 3.5 */
++#ifndef RTC_VL_READ
++#define RTC_VL_READ             _IOR('p', 0x13, unsigned int)
++#endif
++#ifndef RTC_VL_CLR
++#define RTC_VL_CLR              _IO('p', 0x14)
++#endif
++
+ #ifndef RTC_VL_DATA_INVALID
+ #define RTC_VL_DATA_INVALID     0x1
+ #endif

@@ -103,8 +103,8 @@ CONFIGURE_ARGS+=	--exec-prefix=/usr \
 			--enable-libmount \
 			--enable-all-programs
 
-# uClibc-ng has no 64-bit time_t (UCLIBC_USE_TIME64) for cris
-ifeq ($(ADK_TARGET_ARCH_CRIS),y)
+# uClibc-ng has no 64-bit time_t (UCLIBC_USE_TIME64) for cris/ubicom32
+ifeq ($(ADK_TARGET_ARCH_CRIS)$(ADK_TARGET_ARCH_UBICOM32),y)
 CONFIGURE_ARGS+=	--disable-year2038
 endif
 

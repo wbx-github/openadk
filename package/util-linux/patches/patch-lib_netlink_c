@@ -1,0 +1,15 @@
+--- util-linux-2.42.4.orig/lib/netlink.c	2026-08-04 12:59:56.351680370 +0200
++++ util-linux-2.42.4/lib/netlink.c	2026-12-22 12:41:26.341284452 +0100
+@@ -21,6 +21,12 @@
+ #include "debug.h"
+ #include "nls.h"
+ 
++/* added in Linux 3.14, enum in <linux/if_addr.h> */
++#include <linux/version.h>
++#if LINUX_VERSION_CODE < KERNEL_VERSION(3, 14, 0)
++# define IFA_FLAGS 8
++#endif
++
+ /*
+  * Debug stuff (based on include/debug.h)
+  */
