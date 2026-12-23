@@ -59,8 +59,8 @@
  	bool high;
  
  	if ((irqd_get_trigger_type(irqd) == IRQ_TYPE_EDGE_BOTH) &&
--	    !is_soc_or_above(jzgc->jzpc, ID_X2000)) {
-+	    !is_soc_or_above(jzgc->jzpc, ID_X2000) &&
+-	    !is_soc_or_above(jzgc->jzpc, ID_X1600)) {
++	    !is_soc_or_above(jzgc->jzpc, ID_X1600) &&
 +	    (is_soc_or_above(jzgc->jzpc, ID_JZ4770) ||
 +	     !is_soc_or_above(jzgc->jzpc, ID_JZ4740) ||
 +	     (ingenic_gpio_read_reg(jzgc, JZ4740_GPIO_SELECT) & BIT(irq)))) {
