@@ -8,5 +8,6 @@ config ADK_TARGET_SYSTEM_WD_N900_CENTRAL
 	select ADK_TARGET_WITH_BLOCK
 	select ADK_TARGET_WITH_MTD
 	select ADK_TARGET_WITH_PCI
+	select ADK_TARGET_WITH_USB
 	help
 	  Western Digital N900 Central

@@ -1,0 +1,83 @@
+diff -Nur linux-3.4.112.orig/drivers/usb/dwc2/core.c linux-3.4.112/drivers/usb/dwc2/core.c
+--- linux-3.4.112.orig/drivers/usb/dwc2/core.c
++++ linux-3.4.112/drivers/usb/dwc2/core.c
+@@ -1290,6 +1290,47 @@ static void dwc2_hc_write_packet(struct dwc2_hsotg *hsotg,
+ 	chan->xfer_buf += byte_count;
+ }
+ 
++/*
++ * Sometimes a disable request is still pending in an idle channel. The core
++ * would halt the next transfer immediately without a reason then. Let the
++ * core process the request before the channel is used, like it is done for all
++ * channels in dwc2_core_host_init().
++ */
++static void dwc2_hc_flush_disable(struct dwc2_hsotg *hsotg,
++				  struct dwc2_host_chan *chan)
++{
++	void __iomem *reg = hsotg->regs + HCCHAR(chan->hc_num);
++	u32 hcchar = dwc2_readl(reg);
++	u32 val;
++	int count = 0;
++
++	if (!(hcchar & HCCHAR_CHDIS) || (hcchar & HCCHAR_CHENA))
++		return;
++
++	printk_once(KERN_INFO "dwc2: flushing a stale disable request, channel %d\n",
++		    chan->hc_num);
++
++	val = hcchar | HCCHAR_CHENA | HCCHAR_CHDIS;
++	val &= ~HCCHAR_EPDIR;
++	dwc2_writel(val, reg);
++	do {
++		val = dwc2_readl(reg);
++		if (++count > 1000) {
++			if (printk_ratelimit())
++				dev_err(hsotg->dev,
++					"Unable to clear enable on channel %d\n",
++					chan->hc_num);
++			break;
++		}
++		udelay(1);
++	} while (val & HCCHAR_CHENA);
++
++	/* Clear the interrupts of the halt and restore the characteristics */
++	dwc2_writel(0xffffffff & ~HCINTMSK_RESERVED14_31,
++		    hsotg->regs + HCINT(chan->hc_num));
++	dwc2_writel(hcchar & ~HCCHAR_CHDIS, reg);
++}
++
+ /**
+  * dwc2_hc_start_transfer() - Does the setup for a data transfer for a host
+  * channel and starts the transfer
+@@ -1335,6 +1376,9 @@ void dwc2_hc_start_transfer(struct dwc2_hsotg *hsotg,
+ 	if (dbg_hc(chan))
+ 		dev_vdbg(hsotg->dev, "%s()\n", __func__);
+ 
++	if (hsotg->core_params->dma_enable > 0)
++		dwc2_hc_flush_disable(hsotg, chan);
++
+ 	if (chan->do_ping) {
+ 		if (hsotg->core_params->dma_enable <= 0) {
+ 			if (dbg_hc(chan))
+diff -Nur linux-3.4.112.orig/drivers/usb/dwc2/hcd_intr.c linux-3.4.112/drivers/usb/dwc2/hcd_intr.c
+--- linux-3.4.112.orig/drivers/usb/dwc2/hcd_intr.c
++++ linux-3.4.112/drivers/usb/dwc2/hcd_intr.c
+@@ -1902,6 +1902,18 @@ error:
+ 		qtd->error_count++;
+ 		dwc2_update_urb_state_abn(hsotg, chan, chnum, qtd->urb,
+ 					  qtd, DWC2_HC_XFER_XACT_ERR);
++		/*
++		 * We can get here after a completed transaction
++		 * (urb->actual_length >= urb->length) which was not reported
++		 * as completed. If that is the case, and we do not abort
++		 * the transfer, a transfer of size 0 will be enqueued
++		 * subsequently. If urb->actual_length is not DMA-aligned,
++		 * the buffer will then point to an unaligned address, and
++		 * the resulting behavior is undefined. Bail out in that
++		 * situation.
++		 */
++		if (qtd->urb->actual_length >= qtd->urb->length)
++			qtd->error_count = 3;
+ 		dwc2_hcd_save_data_toggle(hsotg, chan, chnum, qtd);
+ 		dwc2_halt_channel(hsotg, chan, qtd, DWC2_HC_XFER_XACT_ERR);
+ 	}
