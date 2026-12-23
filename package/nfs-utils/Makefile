@@ -14,7 +14,7 @@ PKG_DEPENDS+=		libncurses libblkid libxml2 libnl libreadline
 PKG_BUILDDEP:=		keyutils libtirpc util-linux libevent sqlite ncurses libxml2
 PKG_BUILDDEP:=		libnl readline
 PKG_KDEPENDS:=		nfs-fs
-PKG_NEEDS:=		threads
+PKG_NEEDS:=		c++ threads
 PKG_URL:=		https://wiki.linux-nfs.org/wiki/index.php/Main_Page
 PKG_SITES:=		https://www.kernel.org/pub/linux/utils/nfs-utils/$(PKG_VERSION)/
 
