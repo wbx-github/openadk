@@ -47,6 +47,12 @@ else
 	@echo "The RootFS image is: $(FW_DIR)/$(ROOTFSSQUASHFS)"
 endif
 endif
+ifeq ($(ADK_TARGET_FS),pivotroot)
+targethelp:
+	@echo 'The flashable firmware image (kernel + rescue system) is: $(FW_DIR)/$(WD_IMAGE)'
+	@echo 'The root filesystem for the USB disk is: $(FW_DIR)/$(ROOTFSUSERTARBALL)'
+	@echo 'Unpack it as root on an ext4 filesystem with the label $(ADK_TARGET_ROOTFS_LABEL).'
+endif
 ifeq ($(ADK_TARGET_FS),jffs2)
 targethelp:
 	@echo 'The kernel file is: $(FW_DIR)/${TARGET_KERNEL}'
@@ -65,7 +71,7 @@ WD_IMAGE:=	$(ADK_TARGET_SYSTEM)-$(ADK_TARGET_FS)-seama.bin
 WDSEAMA:=	$(BUILD_DIR)/wdseama
 # size of the "upgrade" partition (0x80000-0xe40000)
 WD_MAX_SIZE:=	14417920
-ifeq ($(ADK_TARGET_FS),squashfs)
+ifneq ($(filter squashfs pivotroot,$(ADK_TARGET_FS)),)
 WD_ROOTFS:=	$(BUILD_DIR)/root.squashfs
 else
 WD_ROOTFS:=	$(BUILD_DIR)/rootfs.dummy
@@ -122,6 +128,10 @@ imageinstall: wd-image targethelp
 else
 imageinstall: $(BUILD_DIR)/root.squashfs kernel-install targethelp
 endif
+endif
+ifeq ($(ADK_TARGET_FS),pivotroot)
+wd-image: $(BUILD_DIR)/root.squashfs
+imageinstall: wd-image $(FW_DIR)/$(ROOTFSUSERTARBALL) targethelp
 endif
 ifeq ($(ADK_TARGET_FS),jffs2)
 imageinstall: kernel-install $(FW_DIR)/$(ROOTFSJFFS2) targethelp

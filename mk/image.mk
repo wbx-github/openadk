@@ -129,6 +129,26 @@ ROOTFSTARBALL=		${ADK_TARGET_SYSTEM}-${ADK_TARGET_LIBC}-${ADK_TARGET_FS}+kernel.
 ROOTFSUSERTARBALL=	${ADK_TARGET_SYSTEM}-${ADK_TARGET_LIBC}-${ADK_TARGET_FS}.tar.gz
 ROOTFSISO=		${ADK_TARGET_SYSTEM}-${ADK_TARGET_LIBC}.iso
 
+# rescue system in flash and root filesystem on disk
+ifeq ($(ADK_TARGET_ROOTFS_PIVOTROOT),y)
+IMAGE_FLASH_DIR:=	$(BUILD_DIR)/root.flash
+IMAGE_DISK_DIR:=	$(BUILD_DIR)/root.disk
+IMAGE_SPLIT:=		pivotroot-split
+RESCUE_PACKAGES:=	base-files uclibc-ng musl glibc libgcc busybox $(BINSH) \
+			cfgfs mtd $(subst ",,$(ADK_TARGET_ROOTFS_RESCUE_PACKAGES))
+else
+IMAGE_FLASH_DIR:=	$(TARGET_DIR)
+IMAGE_DISK_DIR:=	$(TARGET_DIR)
+IMAGE_SPLIT:=
+endif
+
+pivotroot-split: ${TARGET_DIR}/.adk
+	PATH='$(HOST_PATH)' $(BASH) $(SCRIPT_DIR)/make-pivotroot.sh \
+		$(TARGET_DIR) $(PACKAGE_DIR) $(BUILD_DIR) \
+		$(TARGET_CROSS)readelf $(RESCUE_PACKAGES)
+
+.PHONY: pivotroot-split
+
 kernel-package: kernel-strip
 	$(START_TRACE) "target/$(ADK_TARGET_ARCH)-create-kernel-package.. "
 	rm -rf $(KERNEL_PKGDIR)
@@ -153,8 +173,8 @@ ifeq ($(ADK_TARGET_QEMU),y)
 	@cp $(KERNEL) $(FW_DIR)/$(TARGET_KERNEL)
 endif
 
-${FW_DIR}/${ROOTFSUSERTARBALL}: ${TARGET_DIR}/.adk
-	cd ${TARGET_DIR}; find . | grep -v ./boot/ | sed -n '/^\.\//s///p' | sort | \
+${FW_DIR}/${ROOTFSUSERTARBALL}: ${TARGET_DIR}/.adk $(IMAGE_SPLIT)
+	cd ${IMAGE_DISK_DIR}; find . | grep -v ./boot/ | sed -n '/^\.\//s///p' | sort | \
 		$(CPIO) --quiet -o -Hustar --owner=0:0 | gzip -c >$@
 
 ${STAGING_TARGET_DIR}/${INITRAMFS}_list: ${TARGET_DIR}/.adk
@@ -201,8 +221,8 @@ ${FW_DIR}/${INITRAMFS}: ${STAGING_TARGET_DIR}/${INITRAMFS}_list
 	${LINUX_DIR}/usr/gen_init_cpio ${STAGING_TARGET_DIR}/${INITRAMFS}_list | \
 		${ADK_COMPRESSION_TOOL} -c >$@
 
-${BUILD_DIR}/root.squashfs: ${TARGET_DIR}/.adk
-	${STAGING_HOST_DIR}/usr/bin/mksquashfs ${TARGET_DIR} \
+${BUILD_DIR}/root.squashfs: ${TARGET_DIR}/.adk $(IMAGE_SPLIT)
+	${STAGING_HOST_DIR}/usr/bin/mksquashfs ${IMAGE_FLASH_DIR} \
 		${BUILD_DIR}/root.squashfs -comp xz \
 		-nopad -noappend -root-owned $(MAKE_TRACE)
 

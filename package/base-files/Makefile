@@ -6,7 +6,7 @@ include $(ADK_TOPDIR)/mk/rootfs.mk
 
 PKG_NAME:=		base-files
 PKG_VERSION:=		1.1
-PKG_RELEASE:=		31
+PKG_RELEASE:=		32
 PKG_SECTION:=		base/apps
 PKG_DESCR:=		basic files and scripts
 
@@ -47,6 +47,13 @@ do-install:
 	cp ./files/fstab $(IDIR_BASE_FILES)/etc
 	cp ./files/modules $(IDIR_BASE_FILES)/etc
 	ln -sf ../proc/mounts $(IDIR_BASE_FILES)/etc/mtab
+ifeq ($(ADK_TARGET_ROOTFS_PIVOTROOT),y)
+	mkdir -p $(IDIR_BASE_FILES)/sbin
+	cp ./files/pivotroot.preinit $(IDIR_BASE_FILES)/sbin/preinit
+	$(SED) 's#@LABEL@#$(subst ",,$(ADK_TARGET_ROOTFS_LABEL))#' $(IDIR_BASE_FILES)/sbin/preinit
+	chmod 755 $(IDIR_BASE_FILES)/sbin/preinit
+	cp ./files/pivotroot.rc $(IDIR_BASE_FILES)/etc/init.d/pivotroot
+endif
 ifeq ($(ADK_RUNTIME_LOAD_KERNEL_MODULES),)
 	-rm $(IDIR_BASE_FILES)/etc/init.d/kmod
 endif

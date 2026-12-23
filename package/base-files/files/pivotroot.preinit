@@ -1,0 +1,88 @@
+#!/bin/sh
+# This file is part of the OpenADK project. OpenADK is copyrighted
+# material, please see the LICENCE file in the top-level directory.
+#
+# Started by the kernel as first process from the rescue system in flash.
+# Use the root filesystem on the USB disk if possible, otherwise continue
+# with the rescue system.
+
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+label="@LABEL@"
+timeout=15
+maxtries=3
+
+msg() {
+	echo "preinit: $*"
+}
+
+boot_disk() {
+	n=0
+	dev=
+	while :; do
+		dev=$(findfs "LABEL=$label" 2>/dev/null)
+		[ -n "$dev" ] && break
+		n=$((n+1))
+		if [ $n -gt $timeout ]; then
+			msg "no filesystem with label $label found"
+			return 1
+		fi
+		sleep 1
+	done
+
+	if [ -x /usr/sbin/e2fsck ]; then
+		e2fsck -p "$dev"
+		if [ $? -ge 4 ]; then
+			msg "$dev has errors, please run e2fsck $dev"
+			return 1
+		fi
+	fi
+
+	if ! mount -t ext4 -o rw,noatime "$dev" /mnt; then
+		msg "cannot mount $dev"
+		return 1
+	fi
+
+	tries=$(cat /mnt/.tries 2>/dev/null)
+	case $tries in
+	''|*[!0-9]*) tries=0 ;;
+	esac
+	if [ ! -d /mnt/rom ] || [ ! -d /mnt/dev ] || \
+	    { [ ! -e /mnt/sbin/init ] && [ ! -L /mnt/sbin/init ]; }; then
+		msg "no root filesystem on $dev"
+	elif [ $tries -ge $maxtries ]; then
+		msg "$tries boots from $dev failed, remove .tries on it to try again"
+	elif ! echo $((tries+1)) > /mnt/.tries; then
+		msg "cannot write to $dev"
+	else
+		sync
+		return 0
+	fi
+	umount /mnt
+	return 1
+}
+
+mount -t proc proc /proc
+boot_disk
+rc=$?
+umount /proc
+
+if [ $rc -eq 0 ]; then
+	msg "using root filesystem on $dev"
+	# The kernel is in flash, so use the modules which belong to it.
+	# Do all mounts now, the programs on the disk are not needed for it.
+	if [ -d /lib/modules ] && [ -d /mnt/lib/modules ]; then
+		mount -o bind /lib/modules /mnt/lib/modules
+	fi
+	mount -o move /dev /mnt/dev
+	cd /mnt
+	# this also changes the root directory of this process
+	pivot_root . rom && exec /sbin/init </dev/console >/dev/console 2>&1
+	msg "pivot_root failed"
+	cd /
+	mount -o move /mnt/dev /dev
+	umount /mnt/lib/modules 2>/dev/null
+	umount /mnt
+fi
+
+msg "using rescue system in flash"
+exec /sbin/init

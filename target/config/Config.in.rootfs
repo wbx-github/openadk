@@ -82,6 +82,40 @@ config ADK_TARGET_ROOTFS_SQUASHFS
 	help
 	  highly compressed read-only filesystem for flash systems.
 
+config ADK_TARGET_ROOTFS_PIVOTROOT
+	bool "Rescue system in flash (squashfs), root filesystem on USB disk (ext4)"
+	select ADK_LINUX_KERNEL_SQUASHFS
+	select ADK_LINUX_KERNEL_SQUASHFS_XZ
+	select ADK_LINUX_KERNEL_EXT4_FS
+	select ADK_LINUX_KERNEL_USB
+	select ADK_LINUX_KERNEL_USB_DWC2
+	select ADK_LINUX_KERNEL_USB_STORAGE
+	select ADK_LINUX_KERNEL_SCSI
+	select ADK_LINUX_KERNEL_BLK_DEV_SD
+	select ADK_LINUX_KERNEL_MSDOS_PARTITION
+	select ADK_LINUX_KERNEL_DEVTMPFS
+	select ADK_LINUX_KERNEL_DEVTMPFS_MOUNT
+	select ADK_HOST_NEED_SQUASHFS_TOOLS
+	select ADK_PACKAGE_E2FSCK
+	select ADK_PACKAGE_MTD
+	select BUSYBOX_FINDFS
+	select BUSYBOX_FEATURE_VOLUMEID_EXT
+	select BUSYBOX_FEATURE_VOLUMEID_LINUXSWAP
+	select BUSYBOX_PIVOT_ROOT
+	select BUSYBOX_SWAPON
+	select BUSYBOX_SWAPOFF
+	select BUSYBOX_FEATURE_SWAPONOFF_LABEL
+	depends on ADK_TARGET_SYSTEM_WD_N900_CENTRAL
+	depends on ADK_TARGET_OS_LINUX
+	help
+	  Create a small read-only rescue system for the flash and an archive
+	  with the complete root filesystem for an USB disk.
+
+	  At boot the rescue system searches an ext4 filesystem with the
+	  configured label and uses it as root filesystem via pivot_root.
+	  If the disk is missing, damaged or if it did not boot three times,
+	  the rescue system is started instead.
+
 config ADK_TARGET_ROOTFS_JFFS2
 	bool "Compressed read-write root filesystem (jffs2)"
 	select ADK_LINUX_KERNEL_JFFS2_FS if ADK_TARGET_OS_LINUX
@@ -214,6 +248,23 @@ config ADK_TARGET_ROOTFS_GENIMAGE
 	  Create a complete disk image for the target with genimage.
 
 endchoice
+
+config ADK_TARGET_ROOTFS_LABEL
+	string "Label of the root filesystem on the USB disk"
+	depends on ADK_TARGET_ROOTFS_PIVOTROOT
+	default "adkroot"
+	help
+	  Filesystem label, which is used to find the root filesystem.
+
+config ADK_TARGET_ROOTFS_RESCUE_PACKAGES
+	string "Additional packages for the rescue system in flash"
+	depends on ADK_TARGET_ROOTFS_PIVOTROOT
+	default "e2fsck dropbear"
+	help
+	  Space separated list of binary packages, which are installed into
+	  the rescue system in addition to the base system. A package must be
+	  enabled, otherwise it is ignored. Needed shared libraries are added
+	  automatically. All other packages are only installed on the disk.
 
 config ADK_TARGET_ROOTDEV
 	string "Root device name"

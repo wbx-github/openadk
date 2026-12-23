@@ -1,0 +1,7 @@
+#!/bin/sh
+#INIT 99
+[[ $1 = autostart ]] || exit 0
+
+# the boot from the USB disk was successful, see /sbin/preinit in flash
+[ -f /.tries ] && rm -f /.tries
+exit 0
