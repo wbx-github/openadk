@@ -1,0 +1,20 @@
+# nommu: reject a direct mapping that ends at the top of the address space.
+# vm_end is exclusive, so for the last page (mmap of /dev/mem at 0xfffff000)
+# it wraps to 0.  __put_nommu_region() then takes the region for one that was
+# never set up (vm_top <= vm_start) and frees it without taking it out of
+# nommu_region_tree; a later exit hits the BUG_ON() in it and hangs.
+# Same as 5.15.227/nommu-direct-mapping-end.patch, still needed in 6.18.
+diff --git a/mm/nommu.c b/mm/nommu.c
+--- a/mm/nommu.c
++++ b/mm/nommu.c
+@@ -1160,6 +1160,10 @@ unsigned long do_mmap(struct file *file,
+ 					goto error_just_free;
+ 
+ 				capabilities &= ~NOMMU_MAP_DIRECT;
++			} else if (addr + len <= addr) {
++				/* vm_end is exclusive and must fit */
++				ret = -EINVAL;
++				goto error_just_free;
+ 			} else {
+ 				vma->vm_start = region->vm_start = addr;
+ 				vma->vm_end = region->vm_end = addr + len;
