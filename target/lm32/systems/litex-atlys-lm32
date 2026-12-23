@@ -8,4 +8,4 @@ config ADK_TARGET_SYSTEM_LITEX_ATLYS_LM32
 	  CPU, built with:
 	    python3 -m litex_boards.targets.digilent_atlys --cpu-type=lm32 --build
 	  The kernel is loaded by the LiteX BIOS over the serial port.
-	  Needs Linux 3.16.85 with the lm32/LiteX patch.
+	  Needs Linux 6.18.70 or 3.16.85, which have the lm32/LiteX patch.

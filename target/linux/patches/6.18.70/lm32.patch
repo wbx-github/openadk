@@ -1,0 +1,4441 @@
+lm32: add the LatticeMico32 architecture (no MMU)
+
+diff --git a/arch/lm32/Kbuild b/arch/lm32/Kbuild
+new file mode 100644
+index 000000000..4d8fc82cd
+--- /dev/null
++++ b/arch/lm32/Kbuild
+@@ -0,0 +1,6 @@
++# SPDX-License-Identifier: GPL-2.0
++obj-y += kernel/ mm/
++obj-y += boot/dts/
++
++# for cleaning
++subdir- += boot
+diff --git a/arch/lm32/Kconfig b/arch/lm32/Kconfig
+new file mode 100644
+index 000000000..95bb87429
+--- /dev/null
++++ b/arch/lm32/Kconfig
+@@ -0,0 +1,141 @@
++# SPDX-License-Identifier: GPL-2.0-only
++config LM32
++	def_bool y
++	select ARCH_32BIT_OFF_T
++	select ARCH_HAS_BINFMT_FLAT
++	select COMMON_CLK
++	select CPU_NO_EFFICIENT_FFS
++	select GENERIC_ATOMIC64
++	select GENERIC_CPU_DEVICES
++	select GENERIC_ENTRY
++	select GENERIC_IRQ_SHOW
++	select GENERIC_LIB_ASHLDI3
++	select GENERIC_LIB_ASHRDI3
++	select GENERIC_LIB_CMPDI2
++	select GENERIC_LIB_LSHRDI3
++	select GENERIC_LIB_MULDI3
++	select GENERIC_LIB_UCMPDI2
++	select GENERIC_SCHED_CLOCK
++	select HAVE_ARCH_TRACEHOOK
++	select HAVE_GENERIC_TIF_BITS
++	select HAVE_MOD_ARCH_SPECIFIC
++	select HAVE_PAGE_SIZE_4KB
++	select HAVE_SYSCALL_TRACEPOINTS
++	select IRQ_DOMAIN
++	select MODULES_USE_ELF_RELA
++	select NO_DMA
++	select OF
++	select OF_EARLY_FLATTREE
++	select THREAD_INFO_IN_TASK
++	select TIMER_OF
++	select UACCESS_MEMCPY
++
++config CPU_BIG_ENDIAN
++	def_bool y
++
++config MMU
++	def_bool n
++
++config GENERIC_CALIBRATE_DELAY
++	def_bool y
++
++config GENERIC_CSUM
++	def_bool y
++
++config GENERIC_HWEIGHT
++	def_bool y
++
++config NO_IOPORT_MAP
++	def_bool y
++
++config NR_CPUS
++	int
++	default 1
++
++config PGTABLE_LEVELS
++	int
++	default 1
++
++menu "Processor, board and features"
++
++choice
++	prompt "LM32 platform"
++	default PLAT_MILKYMIST
++
++config PLAT_MILKYMIST
++	bool "Milkymist"
++	select LM32_MILKYMIST_TIMER
++	help
++	  Milkymist SoC with the sysctl timers, as modelled by the QEMU
++	  "milkymist" machine.
++
++config PLAT_LITEX
++	bool "LiteX"
++	select LITEX
++	select LM32_LITEX_TIMER
++	help
++	  A LiteX SoC with the LM32 CPU (litex_sim, or an FPGA board such
++	  as the Digilent Atlys).  The UART and timer0 are taken from the
++	  device tree.
++
++endchoice
++
++config LM32_MILKYMIST_TIMER
++	bool
++
++config LM32_LITEX_TIMER
++	bool
++
++config CPU_CLOCK
++	int "CPU clock [Hz]"
++	default "80000000" if PLAT_MILKYMIST
++	default "100000000"
++	help
++	  Used for the timers when neither the hardware nor the device tree
++	  gives the clock frequency.
++
++config KERNEL_BASE_ADDR
++	hex "Physical address where the kernel is loaded"
++	default "0x40000000"
++	help
++	  The kernel is linked to and runs from this address.  It has to be
++	  the start of the main memory.
++
++config LM32_BUILTIN_DTB_NAME
++	string "Built-in device tree"
++	default "milkymist_one" if PLAT_MILKYMIST
++	default "litex_sim" if PLAT_LITEX
++	help
++	  Name of the file in arch/lm32/boot/dts, without .dts, that is
++	  linked into the kernel.  "make simpleImage.<name>" overrides it.
++
++config LM32_HW_JTAG
++	bool "Leave the debug exceptions to a JTAG debugger"
++	help
++	  Do not take over the debug exception base address (DEBA), so that
++	  breakpoints and watchpoints go to the debug monitor.  ptrace
++	  breakpoints do not work then.
++
++	  You should normally say N here, unless you debug the kernel by JTAG.
++
++source "kernel/Kconfig.hz"
++
++config ARCH_FORCE_MAX_ORDER
++	int "Order of maximal physically contiguous allocations"
++	default "13"
++	help
++	  Without an MMU, vmalloc() needs physically contiguous pages, and
++	  the xz decoder for an initramfs allocates its dictionary that way:
++	  8 MiB for xz -6.  The usual value of 10 caps a block at 4 MiB.
++
++config CMDLINE
++	string "Default kernel command string"
++	default ""
++	help
++	  Used when neither the boot loader nor the device tree passes one.
++
++config CMDLINE_FORCE
++	bool "Always use the default kernel command string"
++	depends on CMDLINE != ""
++
++endmenu
+diff --git a/arch/lm32/Kconfig.debug b/arch/lm32/Kconfig.debug
+new file mode 100644
+index 000000000..3409c37c0
+--- /dev/null
++++ b/arch/lm32/Kconfig.debug
+@@ -0,0 +1,7 @@
++# SPDX-License-Identifier: GPL-2.0
++config EARLY_PRINTK
++	bool "Early printk"
++	default y
++	help
++	  Start the early console on the UART that /chosen/stdout-path in the
++	  device tree names, without "earlycon" on the command line.
+diff --git a/arch/lm32/Makefile b/arch/lm32/Makefile
+new file mode 100644
+index 000000000..152850916
+--- /dev/null
++++ b/arch/lm32/Makefile
+@@ -0,0 +1,41 @@
++# SPDX-License-Identifier: GPL-2.0
++#
++# (C) Copyright 2007, Theobroma Systems <www.theobroma-systems.com>
++
++KBUILD_DEFCONFIG := milkymist_defconfig
++
++cflags-y := -mmultiply-enabled -mdivide-enabled \
++	    -mbarrel-shift-enabled -msign-extend-enabled
++
++KBUILD_AFLAGS	+= $(cflags-y)
++# no gp relative small data: gp belongs to user space
++KBUILD_CFLAGS	+= $(cflags-y) -G 0
++
++libs-y		+= arch/lm32/lib/
++
++boot := arch/lm32/boot
++
++# Are we making a simpleImage.<boardname> target? If so, crack out the boardname
++DTB := $(subst simpleImage.,,$(filter simpleImage.%, $(MAKECMDGOALS)))
++export DTB
++
++all: vmlinux.bin
++
++PHONY += vmlinux.bin
++vmlinux.bin: vmlinux
++	$(Q)$(MAKE) $(build)=$(boot) $(boot)/$@
++
++ifneq ($(DTB),)
++PHONY += simpleImage.$(DTB)
++simpleImage.$(DTB): vmlinux
++	$(Q)$(MAKE) $(build)=$(boot) $(boot)/$@
++endif
++
++define archhelp
++  echo '* vmlinux.bin      - Raw binary image, with the CONFIG_LM32_BUILTIN_DTB_NAME'
++  echo '                     device tree linked in'
++  echo '  simpleImage.<dt> - Raw binary image with <dt>.dtb linked in, for a <dt>.dts'
++  echo '                     in arch/lm32/boot/dts/'
++endef
++
++MRPROPER_FILES += $(boot)/simpleImage.*
+diff --git a/arch/lm32/boot/.gitignore b/arch/lm32/boot/.gitignore
+new file mode 100644
+index 000000000..d68e161f6
+--- /dev/null
++++ b/arch/lm32/boot/.gitignore
+@@ -0,0 +1,3 @@
++# SPDX-License-Identifier: GPL-2.0-only
++/vmlinux.bin
++/simpleImage.*
+diff --git a/arch/lm32/boot/Makefile b/arch/lm32/boot/Makefile
+new file mode 100644
+index 000000000..f6ec50c8c
+--- /dev/null
++++ b/arch/lm32/boot/Makefile
+@@ -0,0 +1,11 @@
++# SPDX-License-Identifier: GPL-2.0
++
++targets := vmlinux.bin simpleImage.*
++
++OBJCOPYFLAGS := -O binary -R .note -R .note.gnu.build-id -R .comment -S
++
++$(obj)/vmlinux.bin: vmlinux FORCE
++	$(call if_changed,objcopy)
++
++$(obj)/simpleImage.$(DTB): vmlinux FORCE
++	$(call if_changed,objcopy)
+diff --git a/arch/lm32/boot/dts/Makefile b/arch/lm32/boot/dts/Makefile
+new file mode 100644
+index 000000000..62a59b8d0
+--- /dev/null
++++ b/arch/lm32/boot/dts/Makefile
+@@ -0,0 +1,15 @@
++# SPDX-License-Identifier: GPL-2.0
++
++dtb-$(CONFIG_PLAT_MILKYMIST)	+= milkymist_one.dtb
++dtb-$(CONFIG_PLAT_LITEX)	+= litex_atlys.dtb litex_sim.dtb
++
++# system.dtb is the device tree that gets linked into the kernel
++BUILTIN_DTB := $(or $(DTB),$(CONFIG_LM32_BUILTIN_DTB_NAME))
++
++obj-y += linked_dtb.o
++
++$(obj)/linked_dtb.o: $(obj)/system.dtb
++
++targets += system.dtb $(BUILTIN_DTB).dtb
++$(obj)/system.dtb: $(obj)/$(BUILTIN_DTB).dtb FORCE
++	$(call if_changed,copy)
+diff --git a/arch/lm32/boot/dts/linked_dtb.S b/arch/lm32/boot/dts/linked_dtb.S
+new file mode 100644
+index 000000000..0fd7be898
+--- /dev/null
++++ b/arch/lm32/boot/dts/linked_dtb.S
+@@ -0,0 +1,6 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++.section .dtb.init.rodata,"a"
++.balign 8
++.global __dtb_builtin
++__dtb_builtin:
++.incbin "arch/lm32/boot/dts/system.dtb"
+diff --git a/arch/lm32/boot/dts/litex_atlys.dts b/arch/lm32/boot/dts/litex_atlys.dts
+new file mode 100644
+index 000000000..29f1f6244
+--- /dev/null
++++ b/arch/lm32/boot/dts/litex_atlys.dts
+@@ -0,0 +1,70 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Digilent Atlys (Spartan-6 LX45), LiteX SoC with LM32 at 75 MHz,
++ * 128 MiB DDR2.  Generated by litex_json2dts.py from build/digilent_atlys/
++ * csr.json of
++ *   python3 -m litex_boards.targets.digilent_atlys --cpu-type=lm32 --build
++ * (LiteX 0795032fc, litex-boards 51a4f958).  The addresses belong to that
++ * bitstream: regenerate this file when the SoC options change.
++ */
++/dts-v1/;
++
++/ {
++	#address-cells = <1>;
++	#size-cells = <1>;
++	model = "LiteX SoC with LM32";
++	compatible = "litex,soc";
++
++	aliases {
++		serial0 = &uart0;
++	};
++
++	cpus {
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		cpu@0 {
++			device_type = "cpu";
++			compatible = "lattice,mico32";
++			reg = <0>;
++			clock-frequency = <75000000>;
++
++			pic: interrupt-controller {
++				#interrupt-cells = <1>;
++				#address-cells = <0>;
++				compatible = "lattice,mico32-pic";
++				interrupt-controller;
++			};
++		};
++	};
++
++	memory@40000000 {
++		device_type = "memory";
++		reg = <0x40000000 0x08000000>;
++	};
++
++	soc {
++		#address-cells = <1>;
++		#size-cells = <1>;
++		compatible = "simple-bus";
++		interrupt-parent = <&pic>;
++		ranges;
++
++		uart0: serial@82002800 {
++			compatible = "litex,liteuart";
++			reg = <0x82002800 0x100>;
++			interrupts = <0>;
++		};
++
++		timer@82002000 {
++			compatible = "litex,timer";
++			reg = <0x82002000 0x100>;
++			interrupts = <1>;
++			clock-frequency = <75000000>;
++		};
++	};
++
++	chosen {
++		stdout-path = &uart0;
++	};
++};
+diff --git a/arch/lm32/boot/dts/litex_sim.dts b/arch/lm32/boot/dts/litex_sim.dts
+new file mode 100644
+index 000000000..905bdf0dc
+--- /dev/null
++++ b/arch/lm32/boot/dts/litex_sim.dts
+@@ -0,0 +1,72 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Generated by litex_json2dts.py from
++ *   litex_sim --cpu-type=lm32 --integrated-main-ram-size=0x4000000
++ *
++ * litex_sim clocks the SoC at 1 MHz, which leaves only 4000 CPU cycles
++ * per tick at HZ=250: less than the tick itself takes, so the kernel never
++ * gets past the first timer interrupt.  The timer counts cycles, so the
++ * clock is given as 50 MHz here, as on an FPGA; Linux time then runs 50
++ * times slower than the simulator's "simulated" seconds.
++ */
++/dts-v1/;
++
++/ {
++	#address-cells = <1>;
++	#size-cells = <1>;
++	model = "LiteX SoC with LM32";
++	compatible = "litex,soc";
++
++	aliases {
++		serial0 = &uart0;
++	};
++
++	cpus {
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		cpu@0 {
++			device_type = "cpu";
++			compatible = "lattice,mico32";
++			reg = <0>;
++			clock-frequency = <50000000>;
++
++			pic: interrupt-controller {
++				#interrupt-cells = <1>;
++				#address-cells = <0>;
++				compatible = "lattice,mico32-pic";
++				interrupt-controller;
++			};
++		};
++	};
++
++	memory@40000000 {
++		device_type = "memory";
++		reg = <0x40000000 0x04000000>;
++	};
++
++	soc {
++		#address-cells = <1>;
++		#size-cells = <1>;
++		compatible = "simple-bus";
++		interrupt-parent = <&pic>;
++		ranges;
++
++		uart0: serial@82001800 {
++			compatible = "litex,liteuart";
++			reg = <0x82001800 0x100>;
++			interrupts = <0>;
++		};
++
++		timer@82001000 {
++			compatible = "litex,timer";
++			reg = <0x82001000 0x100>;
++			interrupts = <1>;
++			clock-frequency = <50000000>;
++		};
++	};
++
++	chosen {
++		stdout-path = &uart0;
++	};
++};
+diff --git a/arch/lm32/boot/dts/milkymist_one.dts b/arch/lm32/boot/dts/milkymist_one.dts
+new file mode 100644
+index 000000000..2deb33017
+--- /dev/null
++++ b/arch/lm32/boot/dts/milkymist_one.dts
+@@ -0,0 +1,74 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Device Tree Source for Milkymist One, as modelled by QEMU
++ *
++ * Author: Michael Walle <michael@walle.cc>
++ */
++
++/dts-v1/;
++
++/ {
++	#address-cells = <1>;
++	#size-cells = <1>;
++	model = "One";
++	compatible = "milkymist,one";
++
++	chosen {
++		stdout-path = &uart;
++	};
++
++	aliases {
++		serial0 = &uart;
++	};
++
++	cpus {
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		cpu@0 {
++			device_type = "cpu";
++			compatible = "lattice,mico32";
++			reg = <0>;
++			clock-frequency = <80000000>;
++			i-cache-line-size = <16>;
++			d-cache-line-size = <16>;
++			i-cache-size = <4096>;
++			d-cache-size = <4096>;
++
++			pic: interrupt-controller {
++				compatible = "lattice,mico32-pic";
++				interrupt-controller;
++				/* number, type: 1 = rising edge, 4 = level */
++				#interrupt-cells = <2>;
++				#address-cells = <0>;
++			};
++		};
++	};
++
++	memory@40000000 {
++		device_type = "memory";
++		reg = <0x40000000 0x08000000>;	/* 128 MiB */
++	};
++
++	csr-bus@e0000000 {
++		compatible = "milkymist,csr-bus", "simple-bus";
++		#address-cells = <1>;
++		#size-cells = <1>;
++		ranges = <0x0 0xe0000000 0x100000>;
++		interrupt-parent = <&pic>;
++
++		uart: serial@0 {
++			compatible = "milkymist,uart";
++			reg = <0x0000 0x800>;
++			clock-frequency = <80000000>;
++			interrupts = <0 4>;
++		};
++
++		sysctl: timer@1000 {
++			compatible = "milkymist,sysctl";
++			reg = <0x1000 0x800>;
++			/* timer 0 and timer 1 */
++			interrupts = <2 1>, <3 1>;
++		};
++	};
++};
+diff --git a/arch/lm32/boot/litex_json2dts.py b/arch/lm32/boot/litex_json2dts.py
+new file mode 100755
+index 000000000..d21ad9ef1
+--- /dev/null
++++ b/arch/lm32/boot/litex_json2dts.py
+@@ -0,0 +1,117 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: GPL-2.0-only
++#
++# Generate an lm32 Linux device tree from a LiteX SoC's csr.json.
++#
++#   litex_json2dts.py build/<target>/csr.json [bootargs] > arch/lm32/boot/dts/<name>.dts
++#   make ARCH=lm32 simpleImage.<name>
++#
++# Covers what the lm32 LiteX platform uses: CPU clock, main RAM, the LiteX
++# UART (litex,liteuart) and timer0 (litex,timer).  CSRs must be 32 bit wide
++# (csr_data_width = 32, the LiteX default).
++#
++# Without bootargs the console is the UART, and CONFIG_CMDLINE is used.
++
++import json
++import sys
++
++
++def main():
++    if len(sys.argv) < 2:
++        sys.exit("usage: %s csr.json [bootargs]" % sys.argv[0])
++
++    d = json.load(open(sys.argv[1]))
++    bootargs = sys.argv[2] if len(sys.argv) > 2 else None
++    c = d["constants"]
++    bases = d["csr_bases"]
++    mems = d["memories"]
++
++    if c.get("config_cpu_family", c.get("config_cpu_type")) not in ("lm32",) \
++            and "config_cpu_type_lm32" not in c:
++        sys.exit("csr.json is not from an LM32 SoC")
++    if c.get("config_csr_data_width", 32) != 32:
++        sys.exit("need csr_data_width = 32 (got %s)" % c["config_csr_data_width"])
++    for k in ("uart", "timer0"):
++        if k not in bases:
++            sys.exit("SoC has no %s" % k)
++    if "main_ram" not in mems:
++        sys.exit("SoC has no main_ram")
++
++    clk = c["config_clock_frequency"]
++    ram = mems["main_ram"]
++    if ram["base"] != 0x40000000:
++        sys.stderr.write("warning: main_ram is at 0x%08x, set "
++                         "CONFIG_KERNEL_BASE_ADDR to match\n" % ram["base"])
++
++    print("""// SPDX-License-Identifier: GPL-2.0-only
++/* Generated by litex_json2dts.py from %(json)s -- do not edit */
++/dts-v1/;
++
++/ {
++	#address-cells = <1>;
++	#size-cells = <1>;
++	model = "LiteX SoC with LM32";
++	compatible = "litex,soc";
++
++	aliases {
++		serial0 = &uart0;
++	};
++
++	cpus {
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		cpu@0 {
++			device_type = "cpu";
++			compatible = "lattice,mico32";
++			reg = <0>;
++			clock-frequency = <%(clk)d>;
++
++			pic: interrupt-controller {
++				#interrupt-cells = <1>;
++				#address-cells = <0>;
++				compatible = "lattice,mico32-pic";
++				interrupt-controller;
++			};
++		};
++	};
++
++	memory@%(rambase)x {
++		device_type = "memory";
++		reg = <0x%(rambase)08x 0x%(ramsize)08x>;
++	};
++
++	soc {
++		#address-cells = <1>;
++		#size-cells = <1>;
++		compatible = "simple-bus";
++		interrupt-parent = <&pic>;
++		ranges;
++
++		uart0: serial@%(uart)x {
++			compatible = "litex,liteuart";
++			reg = <0x%(uart)08x 0x100>;
++			interrupts = <%(uart_irq)d>;
++		};
++
++		timer@%(timer)x {
++			compatible = "litex,timer";
++			reg = <0x%(timer)08x 0x100>;
++			interrupts = <%(timer_irq)d>;
++			clock-frequency = <%(clk)d>;
++		};
++	};
++
++	chosen {
++%(bootargs)s		stdout-path = &uart0;
++	};
++};""" % dict(json=sys.argv[1], clk=clk,
++             rambase=ram["base"], ramsize=ram["size"],
++             uart=bases["uart"], uart_irq=c["uart_interrupt"],
++             timer=bases["timer0"], timer_irq=c["timer0_interrupt"],
++             bootargs='\t\tbootargs = "%s";\n' % bootargs
++             if bootargs else ""))
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/arch/lm32/configs/milkymist_defconfig b/arch/lm32/configs/milkymist_defconfig
+new file mode 100644
+index 000000000..da9c6d951
+--- /dev/null
++++ b/arch/lm32/configs/milkymist_defconfig
+@@ -0,0 +1,22 @@
++CONFIG_SYSVIPC=y
++CONFIG_POSIX_MQUEUE=y
++CONFIG_HIGH_RES_TIMERS=y
++CONFIG_NO_HZ_IDLE=y
++CONFIG_BLK_DEV_INITRD=y
++CONFIG_CC_OPTIMIZE_FOR_SIZE=y
++CONFIG_EXPERT=y
++CONFIG_KALLSYMS=y
++CONFIG_PLAT_MILKYMIST=y
++CONFIG_MODULES=y
++CONFIG_BINFMT_FLAT=y
++CONFIG_BINFMT_SCRIPT=y
++CONFIG_NET=y
++CONFIG_PACKET=y
++CONFIG_UNIX=y
++CONFIG_INET=y
++CONFIG_DEVTMPFS=y
++CONFIG_DEVTMPFS_MOUNT=y
++CONFIG_SERIAL_MILKYMIST=y
++CONFIG_SERIAL_MILKYMIST_CONSOLE=y
++CONFIG_TMPFS=y
++CONFIG_PRINTK_TIME=y
+diff --git a/arch/lm32/include/asm/Kbuild b/arch/lm32/include/asm/Kbuild
+new file mode 100644
+index 000000000..5d66ed683
+--- /dev/null
++++ b/arch/lm32/include/asm/Kbuild
+@@ -0,0 +1,13 @@
++# SPDX-License-Identifier: GPL-2.0
++syscall-y += syscall_table_32.h
++
++generic-y += cmpxchg.h
++generic-y += extable.h
++generic-y += kvm_para.h
++generic-y += kvm_types.h
++generic-y += mcs_spinlock.h
++generic-y += ring_buffer.h
++generic-y += spinlock.h
++generic-y += text-patching.h
++generic-y += tlb.h
++generic-y += user.h
+diff --git a/arch/lm32/include/asm/asm-offsets.h b/arch/lm32/include/asm/asm-offsets.h
+new file mode 100644
+index 000000000..9f8535716
+--- /dev/null
++++ b/arch/lm32/include/asm/asm-offsets.h
+@@ -0,0 +1,2 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#include <generated/asm-offsets.h>
+diff --git a/arch/lm32/include/asm/cache.h b/arch/lm32/include/asm/cache.h
+new file mode 100644
+index 000000000..56463c1a7
+--- /dev/null
++++ b/arch/lm32/include/asm/cache.h
+@@ -0,0 +1,9 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef _ASM_LM32_CACHE_H
++#define _ASM_LM32_CACHE_H
++
++/* cache lines are 4, 8 or 16 bytes long, depending on the configuration */
++#define L1_CACHE_SHIFT		4
++#define L1_CACHE_BYTES		(1 << L1_CACHE_SHIFT)
++
++#endif /* _ASM_LM32_CACHE_H */
+diff --git a/arch/lm32/include/asm/cacheflush.h b/arch/lm32/include/asm/cacheflush.h
+new file mode 100644
+index 000000000..0b1a3c553
+--- /dev/null
++++ b/arch/lm32/include/asm/cacheflush.h
+@@ -0,0 +1,42 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef _ASM_LM32_CACHEFLUSH_H
++#define _ASM_LM32_CACHEFLUSH_H
++
++/*
++ * The data cache is write through, so new code only needs the instruction
++ * cache invalidated.  This can only be done for the whole cache.
++ */
++static inline void __flush_icache_all(void)
++{
++	asm volatile(
++		"nop\n\t"
++		"nop\n\t"
++		"nop\n\t"
++		"nop\n\t"
++		"wcsr	ICC, r0\n\t"
++		"nop\n\t"
++		"nop\n\t"
++		"nop\n\t"
++		"nop\n"
++		: : : "memory");
++}
++
++#define flush_icache_range flush_icache_range
++static inline void flush_icache_range(unsigned long start, unsigned long end)
++{
++	__flush_icache_all();
++}
++
++#define flush_icache_user_page flush_icache_user_page
++struct vm_area_struct;
++struct page;
++static inline void flush_icache_user_page(struct vm_area_struct *vma,
++					  struct page *page,
++					  unsigned long addr, int len)
++{
++	__flush_icache_all();
++}
++
++#include <asm-generic/cacheflush.h>
++
++#endif /* _ASM_LM32_CACHEFLUSH_H */
+diff --git a/arch/lm32/include/asm/current.h b/arch/lm32/include/asm/current.h
+new file mode 100644
+index 000000000..beec9ce28
+--- /dev/null
++++ b/arch/lm32/include/asm/current.h
+@@ -0,0 +1,16 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef _ASM_LM32_CURRENT_H
++#define _ASM_LM32_CURRENT_H
++
++#ifndef __ASSEMBLER__
++
++struct task_struct;
++
++/* set by __switch_to() */
++extern struct task_struct *__current_task;
++
++#define current __current_task
++
++#endif /* __ASSEMBLER__ */
++
++#endif /* _ASM_LM32_CURRENT_H */
+diff --git a/arch/lm32/include/asm/elf.h b/arch/lm32/include/asm/elf.h
+new file mode 100644
+index 000000000..518107e06
+--- /dev/null
++++ b/arch/lm32/include/asm/elf.h
+@@ -0,0 +1,43 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef _ASM_LM32_ELF_H
++#define _ASM_LM32_ELF_H
++
++#include <linux/elf-em.h>
++#include <asm/ptrace.h>
++
++/* relocations, see binutils include/elf/lm32.h */
++#define R_LM32_NONE		0
++#define R_LM32_8		1
++#define R_LM32_16		2
++#define R_LM32_32		3
++#define R_LM32_HI16		4
++#define R_LM32_LO16		5
++#define R_LM32_GPREL16		6
++#define R_LM32_CALL		7
++#define R_LM32_BRANCH		8
++
++#define EM_LM32			138	/* LatticeMico32 */
++
++typedef unsigned long elf_greg_t;
++#define ELF_NGREG	(sizeof(struct user_pt_regs) / sizeof(elf_greg_t))
++typedef elf_greg_t elf_gregset_t[ELF_NGREG];
++
++/* LM32 does not have fp regs */
++typedef unsigned long elf_fpregset_t;
++
++#define elf_check_arch(x)	((x)->e_machine == EM_LM32)
++
++#define ELF_CLASS		ELFCLASS32
++#define ELF_DATA		ELFDATA2MSB
++#define ELF_ARCH		EM_LM32
++
++#define ELF_CORE_COPY_REGS(dest, regs) \
++	(*(struct user_pt_regs *)&(dest) = (regs)->user_regs);
++
++#define ELF_EXEC_PAGESIZE	4096
++#define ELF_ET_DYN_BASE		0xD0000000UL
++#define ELF_HWCAP		(0)
++#define ELF_PLATFORM		(NULL)
++#define ELF_PLAT_INIT(_r, load_addr)	do { } while (0)
++
++#endif /* _ASM_LM32_ELF_H */
+diff --git a/arch/lm32/include/asm/entry-common.h b/arch/lm32/include/asm/entry-common.h
+new file mode 100644
+index 000000000..b6dc57d49
+--- /dev/null
++++ b/arch/lm32/include/asm/entry-common.h
+@@ -0,0 +1,7 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef _ASM_LM32_ENTRY_COMMON_H
++#define _ASM_LM32_ENTRY_COMMON_H
++
++/* the generic entry code needs no hooks here */
++
++#endif /* _ASM_LM32_ENTRY_COMMON_H */
+diff --git a/arch/lm32/include/asm/flat.h b/arch/lm32/include/asm/flat.h
+new file mode 100644
+index 000000000..d52f3122e
+--- /dev/null
++++ b/arch/lm32/include/asm/flat.h
+@@ -0,0 +1,66 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef _ASM_LM32_FLAT_H
++#define _ASM_LM32_FLAT_H
++
++#include <linux/sched.h>
++#include <linux/unaligned.h>
++
++/*
++ * The top three bits of a relocation entry give its type.  An instruction
++ * holds only one half of a 32-bit address, so elf2flt puts a PERSIST entry
++ * with the upper half of the unrelocated address before the HI16 and LO16
++ * entries that need it.
++ */
++#define FLAT_LM32_RELOC_TYPE(relval)	((relval) >> 29)
++#define FLAT_LM32_RELOC_TYPE_32_BIT	0
++#define FLAT_LM32_RELOC_TYPE_HI16_BIT	1
++#define FLAT_LM32_RELOC_TYPE_LO16_BIT	2
++#define FLAT_LM32_RELOC_TYPE_PERSIST	3
++
++/* a PERSIST entry has no address of its own, 0 is always a valid one */
++#define flat_get_relocate_addr flat_get_relocate_addr
++static inline u32 flat_get_relocate_addr(u32 relval)
++{
++	if (FLAT_LM32_RELOC_TYPE(relval) == FLAT_LM32_RELOC_TYPE_PERSIST)
++		return 0;
++	return relval & 0x1fffffff;
++}
++
++static inline int flat_get_addr_from_rp(u32 __user *rp, u32 relval, u32 flags,
++					u32 *addr)
++{
++	switch (FLAT_LM32_RELOC_TYPE(relval)) {
++	case FLAT_LM32_RELOC_TYPE_32_BIT:
++		*addr = get_unaligned((__force u32 *)rp);
++		return 0;
++	case FLAT_LM32_RELOC_TYPE_HI16_BIT:
++	case FLAT_LM32_RELOC_TYPE_LO16_BIT:
++		/* the immediate is the low half of the instruction */
++		*addr = (current->thread.flat_persistent << 16) |
++			((__force u16 *)rp)[1];
++		return 0;
++	case FLAT_LM32_RELOC_TYPE_PERSIST:
++		current->thread.flat_persistent = relval & 0xffff;
++		*addr = 0;	/* nothing to relocate */
++		return 0;
++	}
++	return -ENOEXEC;
++}
++
++static inline int flat_put_addr_at_rp(u32 __user *rp, u32 addr, u32 relval)
++{
++	switch (FLAT_LM32_RELOC_TYPE(relval)) {
++	case FLAT_LM32_RELOC_TYPE_32_BIT:
++		put_unaligned(addr, (__force u32 *)rp);
++		return 0;
++	case FLAT_LM32_RELOC_TYPE_HI16_BIT:
++		((__force u16 *)rp)[1] = addr >> 16;
++		return 0;
++	case FLAT_LM32_RELOC_TYPE_LO16_BIT:
++		((__force u16 *)rp)[1] = addr;
++		return 0;
++	}
++	return -ENOEXEC;
++}
++
++#endif /* _ASM_LM32_FLAT_H */
+diff --git a/arch/lm32/include/asm/irqflags.h b/arch/lm32/include/asm/irqflags.h
+new file mode 100644
+index 000000000..fed476bfe
+--- /dev/null
++++ b/arch/lm32/include/asm/irqflags.h
+@@ -0,0 +1,55 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef _ASM_LM32_IRQFLAGS_H
++#define _ASM_LM32_IRQFLAGS_H
++
++#ifndef __ASSEMBLER__
++
++/*
++ * Bit 0 of the IE register enables interrupts.  Bit 1 (EIE) has the state
++ * that eret restores; only entry.S cares about it and sets it just before
++ * the eret, so all the other code may overwrite it.
++ */
++static inline unsigned long arch_local_save_flags(void)
++{
++	unsigned long flags;
++
++	asm volatile("rcsr	%0, IE" : "=r" (flags) : : "memory");
++	return flags & 1;
++}
++
++static inline void arch_local_irq_restore(unsigned long flags)
++{
++	asm volatile("wcsr	IE, %0" : : "r" (flags) : "memory");
++}
++
++static inline void arch_local_irq_disable(void)
++{
++	asm volatile("wcsr	IE, r0" : : : "memory");
++}
++
++static inline void arch_local_irq_enable(void)
++{
++	arch_local_irq_restore(1);
++}
++
++static inline unsigned long arch_local_irq_save(void)
++{
++	unsigned long flags = arch_local_save_flags();
++
++	arch_local_irq_disable();
++	return flags;
++}
++
++static inline bool arch_irqs_disabled_flags(unsigned long flags)
++{
++	return !(flags & 1);
++}
++
++static inline bool arch_irqs_disabled(void)
++{
++	return arch_irqs_disabled_flags(arch_local_save_flags());
++}
++
++#endif /* __ASSEMBLER__ */
++
++#endif /* _ASM_LM32_IRQFLAGS_H */
+diff --git a/arch/lm32/include/asm/mmu_context.h b/arch/lm32/include/asm/mmu_context.h
+new file mode 100644
+index 000000000..967760294
+--- /dev/null
++++ b/arch/lm32/include/asm/mmu_context.h
+@@ -0,0 +1,2 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#include <asm-generic/nommu_context.h>
+diff --git a/arch/lm32/include/asm/module.h b/arch/lm32/include/asm/module.h
+new file mode 100644
+index 000000000..acddfbf86
+--- /dev/null
++++ b/arch/lm32/include/asm/module.h
+@@ -0,0 +1,12 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef _ASM_LM32_MODULE_H
++#define _ASM_LM32_MODULE_H
++
++#include <asm-generic/module.h>
++
++struct mod_arch_specific {
++	unsigned int plt_shndx;		/* index of the .plt section */
++	unsigned int plt_max;		/* number of entries in it */
++};
++
++#endif /* _ASM_LM32_MODULE_H */
+diff --git a/arch/lm32/include/asm/module.lds.h b/arch/lm32/include/asm/module.lds.h
+new file mode 100644
+index 000000000..59d806bb2
+--- /dev/null
++++ b/arch/lm32/include/asm/module.lds.h
+@@ -0,0 +1,5 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/* room for the veneers of far calls, see arch/lm32/kernel/module.c */
++SECTIONS {
++	.plt : { BYTE(0) }
++}
+diff --git a/arch/lm32/include/asm/page.h b/arch/lm32/include/asm/page.h
+new file mode 100644
+index 000000000..c6b5bcdcb
+--- /dev/null
++++ b/arch/lm32/include/asm/page.h
+@@ -0,0 +1,64 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef _ASM_LM32_PAGE_H
++#define _ASM_LM32_PAGE_H
++
++#include <linux/const.h>
++#include <vdso/page.h>
++
++/* no MMU: virtual, physical and bus addresses are the same */
++#define PAGE_OFFSET		_AC(CONFIG_KERNEL_BASE_ADDR, UL)
++#define PHYS_OFFSET		PAGE_OFFSET
++
++#ifndef __ASSEMBLER__
++
++extern unsigned long memory_start;
++extern unsigned long memory_end;
++
++typedef struct { unsigned long pte; } pte_t;
++typedef struct { unsigned long pmd; } pmd_t;
++typedef struct { unsigned long pgd; } pgd_t;
++typedef struct { unsigned long pgprot; } pgprot_t;
++typedef struct page *pgtable_t;
++
++#define pte_val(x)		((x).pte)
++#define pmd_val(x)		((x).pmd)
++#define pgd_val(x)		((x).pgd)
++#define pgprot_val(x)		((x).pgprot)
++
++#define __pte(x)		((pte_t) { (x) })
++#define __pmd(x)		((pmd_t) { (x) })
++#define __pgd(x)		((pgd_t) { (x) })
++#define __pgprot(x)		((pgprot_t) { (x) })
++
++#define clear_page(page)			memset((page), 0, PAGE_SIZE)
++#define copy_page(to, from)			memcpy((to), (from), PAGE_SIZE)
++#define clear_user_page(page, vaddr, pg)	clear_page(page)
++#define copy_user_page(to, from, vaddr, pg)	copy_page(to, from)
++
++#define __pa(x)			((unsigned long)(x))
++#define __va(x)			((void *)(unsigned long)(x))
++
++#define ARCH_PFN_OFFSET		(PAGE_OFFSET >> PAGE_SHIFT)
++
++static inline unsigned long virt_to_pfn(const void *kaddr)
++{
++	return __pa(kaddr) >> PAGE_SHIFT;
++}
++
++static inline void *pfn_to_virt(unsigned long pfn)
++{
++	return __va(pfn << PAGE_SHIFT);
++}
++
++#define virt_to_page(addr)	pfn_to_page(virt_to_pfn(addr))
++#define page_to_virt(page)	pfn_to_virt(page_to_pfn(page))
++
++#define virt_addr_valid(kaddr)	(((unsigned long)(kaddr) >= memory_start) && \
++				 ((unsigned long)(kaddr) < memory_end))
++
++#endif /* __ASSEMBLER__ */
++
++#include <asm-generic/memory_model.h>
++#include <asm-generic/getorder.h>
++
++#endif /* _ASM_LM32_PAGE_H */
+diff --git a/arch/lm32/include/asm/pgtable.h b/arch/lm32/include/asm/pgtable.h
+new file mode 100644
+index 000000000..f929093cf
+--- /dev/null
++++ b/arch/lm32/include/asm/pgtable.h
+@@ -0,0 +1,31 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef _ASM_LM32_PGTABLE_H
++#define _ASM_LM32_PGTABLE_H
++
++#include <asm-generic/pgtable-nopud.h>
++#include <asm/page.h>
++
++/* there are no page tables, only what the generic code wants to see */
++#define pgd_present(pgd)	(1)
++#define pgd_none(pgd)		(0)
++#define pgd_bad(pgd)		(0)
++#define pgd_clear(pgdp)		do { } while (0)
++#define pmd_offset(a, b)	((void *)0)
++
++#define PAGE_NONE		__pgprot(0)
++#define PAGE_SHARED		__pgprot(0)
++#define PAGE_COPY		__pgprot(0)
++#define PAGE_READONLY		__pgprot(0)
++/* zero is not a valid protection for execmem */
++#define PAGE_KERNEL		__pgprot(1)
++
++#define swapper_pg_dir		((pgd_t *)0)
++
++extern unsigned long empty_zero_page[];
++#define ZERO_PAGE(vaddr)	(virt_to_page(empty_zero_page))
++
++/* vmalloc() memory comes from the page allocator */
++#define VMALLOC_START		PAGE_OFFSET
++#define VMALLOC_END		0xffffffff
++
++#endif /* _ASM_LM32_PGTABLE_H */
+diff --git a/arch/lm32/include/asm/processor.h b/arch/lm32/include/asm/processor.h
+new file mode 100644
+index 000000000..3cfc13850
+--- /dev/null
++++ b/arch/lm32/include/asm/processor.h
+@@ -0,0 +1,46 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * (C) Copyright 2007
++ *     Theobroma Systems <www.theobroma-systems.com>
++ */
++#ifndef _ASM_LM32_PROCESSOR_H
++#define _ASM_LM32_PROCESSOR_H
++
++#include <asm/ptrace.h>
++
++/* no MMU: user space can be anywhere */
++#define TASK_SIZE		(0xffffffffUL)
++#define TASK_UNMAPPED_BASE	0
++
++#ifndef __ASSEMBLER__
++
++struct thread_struct {
++	unsigned long ksp;		/* kernel stack pointer in __switch_to() */
++	unsigned long flat_persistent;	/* see asm/flat.h */
++};
++
++#define INIT_THREAD { }
++
++/* the frame of the entry from user mode is at the top of the kernel stack */
++#define task_pt_regs(tsk) \
++	((struct pt_regs *)(task_stack_page(tsk) + THREAD_SIZE) - 1)
++#define KSTK_EIP(tsk)		(task_pt_regs(tsk)->ea)
++#define KSTK_ESP(tsk)		(task_pt_regs(tsk)->sp)
++
++void start_thread(struct pt_regs *regs, unsigned long pc, unsigned long sp);
++
++struct task_struct;
++unsigned long __get_wchan(struct task_struct *p);
++
++#define on_thread_stack() \
++({ \
++	unsigned long __sp; \
++	asm volatile("mv	%0, sp" : "=r" (__sp)); \
++	__sp - (unsigned long)current->stack < THREAD_SIZE; \
++})
++
++#define cpu_relax()		barrier()
++
++#endif /* __ASSEMBLER__ */
++
++#endif /* _ASM_LM32_PROCESSOR_H */
+diff --git a/arch/lm32/include/asm/ptrace.h b/arch/lm32/include/asm/ptrace.h
+new file mode 100644
+index 000000000..a7a7a1490
+--- /dev/null
++++ b/arch/lm32/include/asm/ptrace.h
+@@ -0,0 +1,63 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef _ASM_LM32_PTRACE_H
++#define _ASM_LM32_PTRACE_H
++
++#include <uapi/asm/ptrace.h>
++
++/* value of pt_regs.syscallno outside of system calls */
++#define NO_SYSCALL		(-1)
++
++#ifndef __ASSEMBLER__
++
++#include <linux/types.h>
++
++struct pt_regs {
++	union {
++		struct user_pt_regs user_regs;
++		struct {
++			unsigned long r0, r1, r2, r3, r4, r5, r6, r7;
++			unsigned long r8, r9, r10, r11, r12, r13, r14, r15;
++			unsigned long r16, r17, r18, r19, r20, r21, r22, r23;
++			unsigned long r24, r25, gp, fp, sp, ra, ea, ba;
++			unsigned int pt_mode;
++		};
++	};
++	/* not visible to user space */
++	unsigned long ie;	/* IE register at the entry */
++	unsigned long orig_r1;	/* first argument of the system call */
++	long syscallno;		/* number of the system call or NO_SYSCALL */
++};
++
++/* bits of the IE register */
++#define LM32_IE_IE		0x1	/* interrupts enabled */
++#define LM32_IE_EIE		0x2	/* IE before an exception, set by eret */
++#define LM32_IE_BIE		0x4	/* IE before a debug exception */
++
++#define user_mode(regs)		((regs)->pt_mode == PT_MODE_USER)
++
++#define instruction_pointer(regs)	((regs)->ea)
++#define user_stack_pointer(regs)	((regs)->sp)
++#define kernel_stack_pointer(regs)	((regs)->sp)
++#define profile_pc(regs)		instruction_pointer(regs)
++
++static inline void instruction_pointer_set(struct pt_regs *regs,
++					   unsigned long val)
++{
++	regs->ea = val;
++}
++
++static inline unsigned long regs_return_value(struct pt_regs *regs)
++{
++	return regs->r1;
++}
++
++static __always_inline bool regs_irqs_disabled(struct pt_regs *regs)
++{
++	return !user_mode(regs) && !(regs->ie & LM32_IE_EIE);
++}
++
++#define current_pt_regs()	task_pt_regs(current)
++
++#endif /* !__ASSEMBLER__ */
++
++#endif /* _ASM_LM32_PTRACE_H */
+diff --git a/arch/lm32/include/asm/string.h b/arch/lm32/include/asm/string.h
+new file mode 100644
+index 000000000..c926e5090
+--- /dev/null
++++ b/arch/lm32/include/asm/string.h
+@@ -0,0 +1,13 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef _ASM_LM32_STRING_H
++#define _ASM_LM32_STRING_H
++
++#include <linux/types.h>
++
++#define __HAVE_ARCH_MEMCPY
++extern void *memcpy(void *to, const void *from, size_t n);
++
++#define __HAVE_ARCH_MEMSET
++extern void *memset(void *s, int c, size_t n);
++
++#endif /* _ASM_LM32_STRING_H */
+diff --git a/arch/lm32/include/asm/syscall.h b/arch/lm32/include/asm/syscall.h
+new file mode 100644
+index 000000000..90eaeb9f3
+--- /dev/null
++++ b/arch/lm32/include/asm/syscall.h
+@@ -0,0 +1,89 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/* See asm-generic/syscall.h for descriptions of what we must do here. */
++#ifndef _ASM_LM32_SYSCALL_H
++#define _ASM_LM32_SYSCALL_H
++
++#include <uapi/linux/audit.h>
++#include <linux/elf-em.h>
++#include <linux/err.h>
++#include <linux/sched.h>
++#include <asm/elf.h>
++#include <asm/ptrace.h>
++
++/* r8 has the number, r1 ... r6 the arguments and r1 the result */
++typedef long (*syscall_fn_t)(unsigned long, unsigned long, unsigned long,
++			     unsigned long, unsigned long, unsigned long);
++extern void * const sys_call_table[];
++
++static inline int syscall_get_nr(struct task_struct *task,
++				 struct pt_regs *regs)
++{
++	return regs->r8;
++}
++
++static inline void syscall_set_nr(struct task_struct *task,
++				  struct pt_regs *regs, int nr)
++{
++	regs->r8 = nr;
++}
++
++static inline void syscall_rollback(struct task_struct *task,
++				    struct pt_regs *regs)
++{
++	regs->r1 = regs->orig_r1;
++}
++
++static inline long syscall_get_error(struct task_struct *task,
++				     struct pt_regs *regs)
++{
++	return IS_ERR_VALUE(regs->r1) ? regs->r1 : 0;
++}
++
++static inline long syscall_get_return_value(struct task_struct *task,
++					    struct pt_regs *regs)
++{
++	return regs->r1;
++}
++
++static inline void syscall_set_return_value(struct task_struct *task,
++					    struct pt_regs *regs,
++					    int error, long val)
++{
++	regs->r1 = (long)error ?: val;
++}
++
++static inline void syscall_get_arguments(struct task_struct *task,
++					 struct pt_regs *regs,
++					 unsigned long *args)
++{
++	args[0] = regs->orig_r1;
++	args[1] = regs->r2;
++	args[2] = regs->r3;
++	args[3] = regs->r4;
++	args[4] = regs->r5;
++	args[5] = regs->r6;
++}
++
++static inline void syscall_set_arguments(struct task_struct *task,
++					 struct pt_regs *regs,
++					 const unsigned long *args)
++{
++	regs->orig_r1 = args[0];
++	regs->r2 = args[1];
++	regs->r3 = args[2];
++	regs->r4 = args[3];
++	regs->r5 = args[4];
++	regs->r6 = args[5];
++}
++
++static inline int syscall_get_arch(struct task_struct *task)
++{
++	return EM_LM32;
++}
++
++static inline bool arch_syscall_is_vdso_sigreturn(struct pt_regs *regs)
++{
++	return false;
++}
++
++#endif /* _ASM_LM32_SYSCALL_H */
+diff --git a/arch/lm32/include/asm/syscalls.h b/arch/lm32/include/asm/syscalls.h
+new file mode 100644
+index 000000000..0e6c213c3
+--- /dev/null
++++ b/arch/lm32/include/asm/syscalls.h
+@@ -0,0 +1,18 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef _ASM_LM32_SYSCALLS_H
++#define _ASM_LM32_SYSCALLS_H
++
++#include <linux/compiler.h>
++#include <linux/linkage.h>
++
++asmlinkage long sys_lm32_clone(unsigned long fn, unsigned long newsp,
++			       unsigned long clone_flags, unsigned long arg,
++			       int __user *parent_tidptr,
++			       int __user *child_tidptr);
++
++#define sys_rt_sigreturn sys_rt_sigreturn
++asmlinkage long sys_rt_sigreturn(void);
++
++#include <asm-generic/syscalls.h>
++
++#endif /* _ASM_LM32_SYSCALLS_H */
+diff --git a/arch/lm32/include/asm/thread_info.h b/arch/lm32/include/asm/thread_info.h
+new file mode 100644
+index 000000000..f8930d41b
+--- /dev/null
++++ b/arch/lm32/include/asm/thread_info.h
+@@ -0,0 +1,29 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef _ASM_LM32_THREAD_INFO_H
++#define _ASM_LM32_THREAD_INFO_H
++
++#include <asm/page.h>
++
++#define THREAD_SIZE_ORDER	1
++#define THREAD_SIZE		(PAGE_SIZE << THREAD_SIZE_ORDER)
++
++#ifndef __ASSEMBLER__
++
++/* the first member of task_struct (THREAD_INFO_IN_TASK) */
++struct thread_info {
++	unsigned long		flags;		/* TIF_... */
++	unsigned long		syscall_work;	/* SYSCALL_WORK_... */
++	int			preempt_count;	/* 0 => preemptable, <0 => BUG */
++};
++
++#define INIT_THREAD_INFO(tsk)			\
++{						\
++	.flags		= 0,			\
++	.preempt_count	= INIT_PREEMPT_COUNT,	\
++}
++
++#endif /* __ASSEMBLER__ */
++
++#include <asm-generic/thread_info_tif.h>
++
++#endif /* _ASM_LM32_THREAD_INFO_H */
+diff --git a/arch/lm32/include/asm/uaccess.h b/arch/lm32/include/asm/uaccess.h
+new file mode 100644
+index 000000000..bebceb842
+--- /dev/null
++++ b/arch/lm32/include/asm/uaccess.h
+@@ -0,0 +1,26 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef _ASM_LM32_UACCESS_H
++#define _ASM_LM32_UACCESS_H
++
++#include <asm/page.h>
++
++/*
++ * There is no MMU that could catch a bad pointer, but user space can only
++ * have valid data in the main memory.  This makes system calls return
++ * EFAULT for a NULL pointer at least.
++ */
++/* limits strncpy_from_user() and strnlen_user() to what __access_ok() allows */
++#define TASK_SIZE_MAX	memory_end
++
++#define __access_ok __access_ok
++static inline bool __access_ok(const void __user *ptr, unsigned long size)
++{
++	unsigned long addr = (unsigned long)ptr;
++
++	return !size || (addr >= memory_start && addr < memory_end &&
++			 size <= memory_end - addr);
++}
++
++#include <asm-generic/uaccess.h>
++
++#endif /* _ASM_LM32_UACCESS_H */
+diff --git a/arch/lm32/include/asm/unistd.h b/arch/lm32/include/asm/unistd.h
+new file mode 100644
+index 000000000..cf470ed8c
+--- /dev/null
++++ b/arch/lm32/include/asm/unistd.h
+@@ -0,0 +1,8 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#include <uapi/asm/unistd.h>
++
++#define __ARCH_WANT_STAT64
++#define __ARCH_WANT_SET_GET_RLIMIT
++#define __ARCH_WANT_TIME32_SYSCALLS
++
++#define NR_syscalls	__NR_syscalls
+diff --git a/arch/lm32/include/asm/vermagic.h b/arch/lm32/include/asm/vermagic.h
+new file mode 100644
+index 000000000..04734b8fb
+--- /dev/null
++++ b/arch/lm32/include/asm/vermagic.h
+@@ -0,0 +1,7 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef _ASM_LM32_VERMAGIC_H
++#define _ASM_LM32_VERMAGIC_H
++
++#define MODULE_ARCH_VERMAGIC	"LM32v1 "
++
++#endif /* _ASM_LM32_VERMAGIC_H */
+diff --git a/arch/lm32/include/asm/vmalloc.h b/arch/lm32/include/asm/vmalloc.h
+new file mode 100644
+index 000000000..6b7b405ef
+--- /dev/null
++++ b/arch/lm32/include/asm/vmalloc.h
+@@ -0,0 +1,5 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef _ASM_LM32_VMALLOC_H
++#define _ASM_LM32_VMALLOC_H
++
++#endif /* _ASM_LM32_VMALLOC_H */
+diff --git a/arch/lm32/include/uapi/asm/Kbuild b/arch/lm32/include/uapi/asm/Kbuild
+new file mode 100644
+index 000000000..2501e82a1
+--- /dev/null
++++ b/arch/lm32/include/uapi/asm/Kbuild
+@@ -0,0 +1,4 @@
++# SPDX-License-Identifier: GPL-2.0
++syscall-y += unistd_32.h
++
++generic-y += ucontext.h
+diff --git a/arch/lm32/include/uapi/asm/byteorder.h b/arch/lm32/include/uapi/asm/byteorder.h
+new file mode 100644
+index 000000000..cda427a5a
+--- /dev/null
++++ b/arch/lm32/include/uapi/asm/byteorder.h
+@@ -0,0 +1,7 @@
++/* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
++#ifndef _UAPI_ASM_LM32_BYTEORDER_H
++#define _UAPI_ASM_LM32_BYTEORDER_H
++
++#include <linux/byteorder/big_endian.h>
++
++#endif
+diff --git a/arch/lm32/include/uapi/asm/pt_regs.h b/arch/lm32/include/uapi/asm/pt_regs.h
+new file mode 100644
+index 000000000..cc79520c3
+--- /dev/null
++++ b/arch/lm32/include/uapi/asm/pt_regs.h
+@@ -0,0 +1,63 @@
++/* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
++/*
++ * (C) Copyright 2007
++ *     Theobroma Systems <www.theobroma-systems.com>
++ */
++#ifndef _UAPI_ASM_LM32_PT_REGS_H
++#define _UAPI_ASM_LM32_PT_REGS_H
++
++#define PT_MODE_KERNEL 1
++#define PT_MODE_USER   0
++
++#ifndef __ASSEMBLY__
++
++typedef unsigned long lm32_reg_t;
++
++/*
++ * The registers as user space sees them: in the signal frame and with
++ * PTRACE_GETREGS and PTRACE_GETREGSET.  ea is the program counter.
++ */
++struct user_pt_regs {
++	lm32_reg_t r0;
++	lm32_reg_t r1;
++	lm32_reg_t r2;
++	lm32_reg_t r3;
++	lm32_reg_t r4;
++	lm32_reg_t r5;
++	lm32_reg_t r6;
++	lm32_reg_t r7;
++	lm32_reg_t r8;
++	lm32_reg_t r9;
++	lm32_reg_t r10;
++	lm32_reg_t r11;
++	lm32_reg_t r12;
++	lm32_reg_t r13;
++	lm32_reg_t r14;
++	lm32_reg_t r15;
++	lm32_reg_t r16;
++	lm32_reg_t r17;
++	lm32_reg_t r18;
++	lm32_reg_t r19;
++	lm32_reg_t r20;
++	lm32_reg_t r21;
++	lm32_reg_t r22;
++	lm32_reg_t r23;
++	lm32_reg_t r24;
++	lm32_reg_t r25;
++	lm32_reg_t gp;
++	lm32_reg_t fp;
++	lm32_reg_t sp;
++	lm32_reg_t ra;
++	lm32_reg_t ea;
++	lm32_reg_t ba;
++	unsigned int pt_mode;
++};
++
++#ifndef __KERNEL__
++/* the name that user space knows; the kernel's own pt_regs is longer */
++#define pt_regs user_pt_regs
++#endif
++
++#endif /* !__ASSEMBLY__ */
++
++#endif /* _UAPI_ASM_LM32_PT_REGS_H */
+diff --git a/arch/lm32/include/uapi/asm/ptrace.h b/arch/lm32/include/uapi/asm/ptrace.h
+new file mode 100644
+index 000000000..837dfc222
+--- /dev/null
++++ b/arch/lm32/include/uapi/asm/ptrace.h
+@@ -0,0 +1,32 @@
++/* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
++/*
++ * (C) Copyright 2007
++ *     Theobroma Systems <www.theobroma-systems.com>
++ */
++#ifndef _UAPI_ASM_LM32_PTRACE_H
++#define _UAPI_ASM_LM32_PTRACE_H
++
++#include <asm/pt_regs.h>
++
++#ifndef __ASSEMBLY__
++
++/* Arbitrarily choose the same ptrace numbers as used by the Sparc code. */
++#define PTRACE_GETREGS		12
++#define PTRACE_SETREGS		13
++
++#define PTRACE_GETFDPIC		31
++
++#define PTRACE_SYSEMU		32
++#define PTRACE_SYSEMU_SINGLESTEP 33
++
++#define PTRACE_GETFDPIC_EXEC	0
++#define PTRACE_GETFDPIC_INTERP	1
++
++/* for gdb: PTRACE_PEEKUSR takes register numbers 0 ... 31 and these */
++#define PT_TEXT_ADDR		50
++#define PT_TEXT_END_ADDR	51
++#define PT_DATA_ADDR		52
++
++#endif /* !__ASSEMBLY__ */
++
++#endif /* _UAPI_ASM_LM32_PTRACE_H */
+diff --git a/arch/lm32/include/uapi/asm/sigcontext.h b/arch/lm32/include/uapi/asm/sigcontext.h
+new file mode 100644
+index 000000000..12e8e3d60
+--- /dev/null
++++ b/arch/lm32/include/uapi/asm/sigcontext.h
+@@ -0,0 +1,22 @@
++/* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
++/*
++ * (C) Copyright 2007
++ *     Theobroma Systems <www.theobroma-systems.com>
++ */
++#ifndef _UAPI_ASM_LM32_SIGCONTEXT_H
++#define _UAPI_ASM_LM32_SIGCONTEXT_H
++
++/* not asm/ptrace.h: its macros clash with the C library's sys/ptrace.h */
++#include <asm/pt_regs.h>
++
++/*
++ * Signal context structure - contains all info to do with the state
++ * before the signal handler was invoked.  Note: only add new entries
++ * to the end of the structure.
++ */
++struct sigcontext {
++	struct user_pt_regs regs;
++	unsigned long oldmask;
++};
++
++#endif /* _UAPI_ASM_LM32_SIGCONTEXT_H */
+diff --git a/arch/lm32/include/uapi/asm/unistd.h b/arch/lm32/include/uapi/asm/unistd.h
+new file mode 100644
+index 000000000..0f7c7772a
+--- /dev/null
++++ b/arch/lm32/include/uapi/asm/unistd.h
+@@ -0,0 +1,2 @@
++/* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
++#include <asm/unistd_32.h>
+diff --git a/arch/lm32/kernel/.gitignore b/arch/lm32/kernel/.gitignore
+new file mode 100644
+index 000000000..bbb90f92d
+--- /dev/null
++++ b/arch/lm32/kernel/.gitignore
+@@ -0,0 +1,2 @@
++# SPDX-License-Identifier: GPL-2.0-only
++vmlinux.lds
+diff --git a/arch/lm32/kernel/Makefile b/arch/lm32/kernel/Makefile
+new file mode 100644
+index 000000000..d1e615452
+--- /dev/null
++++ b/arch/lm32/kernel/Makefile
+@@ -0,0 +1,11 @@
++# SPDX-License-Identifier: GPL-2.0
++
++always-$(KBUILD_BUILTIN) += vmlinux.lds
++
++obj-y += head.o
++obj-y += entry.o irq.o process.o ptrace.o setup.o signal.o syscall_table.o
++obj-y += time.o traps.o
++
++obj-$(CONFIG_MODULES)			+= module.o
++obj-$(CONFIG_LM32_MILKYMIST_TIMER)	+= time-milkymist.o
++obj-$(CONFIG_LM32_LITEX_TIMER)		+= time-litex.o
+diff --git a/arch/lm32/kernel/Makefile.syscalls b/arch/lm32/kernel/Makefile.syscalls
+new file mode 100644
+index 000000000..bf7e0e1a0
+--- /dev/null
++++ b/arch/lm32/kernel/Makefile.syscalls
+@@ -0,0 +1,3 @@
++# SPDX-License-Identifier: GPL-2.0
++
++syscall_abis_32 += time32 stat64 renameat rlimit
+diff --git a/arch/lm32/kernel/asm-offsets.c b/arch/lm32/kernel/asm-offsets.c
+new file mode 100644
+index 000000000..35715b39e
+--- /dev/null
++++ b/arch/lm32/kernel/asm-offsets.c
+@@ -0,0 +1,51 @@
++// SPDX-License-Identifier: GPL-2.0
++#define COMPILE_OFFSETS
++
++#include <linux/kbuild.h>
++#include <linux/sched.h>
++
++#include <asm/ptrace.h>
++
++int main(void)
++{
++	OFFSET(TASK_THREAD_KSP, task_struct, thread.ksp);
++
++	DEFINE(PT_SIZE, sizeof(struct pt_regs));
++	OFFSET(PT_R0, pt_regs, r0);
++	OFFSET(PT_R1, pt_regs, r1);
++	OFFSET(PT_R2, pt_regs, r2);
++	OFFSET(PT_R3, pt_regs, r3);
++	OFFSET(PT_R4, pt_regs, r4);
++	OFFSET(PT_R5, pt_regs, r5);
++	OFFSET(PT_R6, pt_regs, r6);
++	OFFSET(PT_R7, pt_regs, r7);
++	OFFSET(PT_R8, pt_regs, r8);
++	OFFSET(PT_R9, pt_regs, r9);
++	OFFSET(PT_R10, pt_regs, r10);
++	OFFSET(PT_R11, pt_regs, r11);
++	OFFSET(PT_R12, pt_regs, r12);
++	OFFSET(PT_R13, pt_regs, r13);
++	OFFSET(PT_R14, pt_regs, r14);
++	OFFSET(PT_R15, pt_regs, r15);
++	OFFSET(PT_R16, pt_regs, r16);
++	OFFSET(PT_R17, pt_regs, r17);
++	OFFSET(PT_R18, pt_regs, r18);
++	OFFSET(PT_R19, pt_regs, r19);
++	OFFSET(PT_R20, pt_regs, r20);
++	OFFSET(PT_R21, pt_regs, r21);
++	OFFSET(PT_R22, pt_regs, r22);
++	OFFSET(PT_R23, pt_regs, r23);
++	OFFSET(PT_R24, pt_regs, r24);
++	OFFSET(PT_R25, pt_regs, r25);
++	OFFSET(PT_GP, pt_regs, gp);
++	OFFSET(PT_FP, pt_regs, fp);
++	OFFSET(PT_SP, pt_regs, sp);
++	OFFSET(PT_RA, pt_regs, ra);
++	OFFSET(PT_EA, pt_regs, ea);
++	OFFSET(PT_BA, pt_regs, ba);
++	OFFSET(PT_MODE, pt_regs, pt_mode);
++	OFFSET(PT_IE, pt_regs, ie);
++	OFFSET(PT_SYSCALLNO, pt_regs, syscallno);
++
++	return 0;
++}
+diff --git a/arch/lm32/kernel/entry.S b/arch/lm32/kernel/entry.S
+new file mode 100644
+index 000000000..998a13615
+--- /dev/null
++++ b/arch/lm32/kernel/entry.S
+@@ -0,0 +1,286 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * Exception entry and exit, task switch.
++ *
++ * All exceptions, system calls and interrupts included, go the same way:
++ * they save a complete struct pt_regs on the kernel stack of the current
++ * task, call a C function and return through ret_from_exception.  Nothing
++ * is ever written to a user stack.
++ *
++ * lm32 code expects sp to point to a free word, so the struct pt_regs of a
++ * frame starts at sp + 4.
++ */
++
++#include <linux/linkage.h>
++#include <asm/asm-offsets.h>
++#include <asm/ptrace.h>
++#include <asm/thread_info.h>
++#include "switch_frame.h"
++
++/* exception numbers, "LatticeMico32 Processor Reference Manual" */
++#define EXC_RESET		0
++#define EXC_BREAKPOINT		1
++#define EXC_INSN_BUS_ERROR	2
++#define EXC_WATCHPOINT		3
++#define EXC_DATA_BUS_ERROR	4
++#define EXC_DIVIDE_BY_ZERO	5
++#define EXC_INTERRUPT		6
++#define EXC_SYSTEM_CALL		7
++
++/* offset of a struct pt_regs member from sp */
++#define F(reg)		(PT_##reg + 4)
++#define FRAME_SIZE	(PT_SIZE + 4)
++
++/*
++ * There is no spare register at an exception entry, except for r0: it is
++ * an ordinary register that only by convention holds zero.  Interrupts are
++ * off until it does again.
++ */
++	.data
++	.balign 4
++entry_state:
++/* the kernel stack for an entry from user mode; &entry_state in the kernel */
++#define ES_KSP		0
++	.word	entry_state
++/* r1 and sp of the interrupted code, for the first few instructions */
++#define ES_R1		4
++	.word	0
++#define ES_SP		8
++	.word	0
++
++/*
++ * The vector table: eight instructions for each exception.
++ *
++ * It has to be aligned to 512 bytes, although it has only 256: CPUs from the
++ * version with an MMU on (Milkymist, LiteX) have room for 16 exceptions and
++ * ignore bit 8 of EBA and DEBA, even if they are built without the MMU.
++ */
++	.macro	vector number
++	mvhi	r0, hi(entry_state)
++	ori	r0, r0, lo(entry_state)
++	sw	(r0+ES_R1), r1
++	mvi	r1, \number
++	bi	exception_entry
++	nop
++	nop
++	nop
++	.endm
++
++	.section ".exception.text", "ax"
++	.balign	512
++ENTRY(exception_vectors)
++	vector	EXC_RESET
++	vector	EXC_BREAKPOINT
++	vector	EXC_INSN_BUS_ERROR
++	vector	EXC_WATCHPOINT
++	vector	EXC_DATA_BUS_ERROR
++	vector	EXC_DIVIDE_BY_ZERO
++	vector	EXC_INTERRUPT
++	vector	EXC_SYSTEM_CALL
++
++/* r0 = &entry_state, r1 = exception number */
++exception_entry:
++	sw	(r0+ES_SP), sp
++	lw	sp, (r0+ES_KSP)
++	be	sp, r0, 1f
++
++	/* from user mode: we are on the kernel stack now */
++	sw	(r0+ES_KSP), r0
++	addi	sp, sp, -FRAME_SIZE
++	sw	(sp+F(R2)), r2
++	mvi	r2, PT_MODE_USER
++	bi	2f
++
++1:	/* from the kernel: continue on its stack */
++	lw	sp, (r0+ES_SP)
++	addi	sp, sp, -FRAME_SIZE
++	sw	(sp+F(R2)), r2
++	mvi	r2, PT_MODE_KERNEL
++
++2:	/*
++	 * mvi is addi with r0, which is not zero: r2 has the mode plus
++	 * &entry_state.
++	 */
++	sub	r2, r2, r0
++	sw	(sp+F(MODE)), r2
++	lw	r2, (r0+ES_R1)
++	sw	(sp+F(R1)), r2
++	lw	r2, (r0+ES_SP)
++	sw	(sp+F(SP)), r2
++	xor	r0, r0, r0
++
++	sw	(sp+F(R0)), r0
++	sw	(sp+F(R3)), r3
++	sw	(sp+F(R4)), r4
++	sw	(sp+F(R5)), r5
++	sw	(sp+F(R6)), r6
++	sw	(sp+F(R7)), r7
++	sw	(sp+F(R8)), r8
++	sw	(sp+F(R9)), r9
++	sw	(sp+F(R10)), r10
++	sw	(sp+F(R11)), r11
++	sw	(sp+F(R12)), r12
++	sw	(sp+F(R13)), r13
++	sw	(sp+F(R14)), r14
++	sw	(sp+F(R15)), r15
++	sw	(sp+F(R16)), r16
++	sw	(sp+F(R17)), r17
++	sw	(sp+F(R18)), r18
++	sw	(sp+F(R19)), r19
++	sw	(sp+F(R20)), r20
++	sw	(sp+F(R21)), r21
++	sw	(sp+F(R22)), r22
++	sw	(sp+F(R23)), r23
++	sw	(sp+F(R24)), r24
++	sw	(sp+F(R25)), r25
++	sw	(sp+F(GP)), gp
++	sw	(sp+F(FP)), fp
++	sw	(sp+F(RA)), ra
++	sw	(sp+F(EA)), ea
++	sw	(sp+F(BA)), ba
++	rcsr	r3, IE
++	sw	(sp+F(IE)), r3
++	mvi	r3, NO_SYSCALL
++	sw	(sp+F(SYSCALLNO)), r3
++
++	/* r1 is the exception number plus &entry_state for the same reason */
++	mvhi	r3, hi(entry_state)
++	ori	r3, r3, lo(entry_state)
++	sub	r2, r1, r3
++	addi	r1, sp, 4
++
++	mvi	r3, EXC_SYSTEM_CALL
++	be	r2, r3, 3f
++	mvi	r3, EXC_INTERRUPT
++	be	r2, r3, 4f
++	calli	do_exception
++	bi	ret_from_exception
++3:
++	calli	do_syscall
++	bi	ret_from_exception
++4:
++	calli	do_irq
++	/* fall through */
++
++/*
++ * Restore the registers from the frame at sp and return from the exception.
++ * Interrupts are off.
++ */
++ret_from_exception:
++	lw	r1, (sp+F(MODE))
++	lw	r2, (sp+F(IE))
++	andi	r2, r2, 0x2
++	bne	r1, r0, 1f
++
++	/* to user mode, always with interrupts on */
++	mvi	r2, 0x2
++	mvhi	r3, hi(entry_state)
++	ori	r3, r3, lo(entry_state)
++	addi	r4, sp, FRAME_SIZE
++	sw	(r3+ES_KSP), r4
++1:
++	wcsr	IE, r2			/* eret copies EIE to IE */
++	lw	r1, (sp+F(R1))
++	lw	r2, (sp+F(R2))
++	lw	r3, (sp+F(R3))
++	lw	r4, (sp+F(R4))
++	lw	r5, (sp+F(R5))
++	lw	r6, (sp+F(R6))
++	lw	r7, (sp+F(R7))
++	lw	r8, (sp+F(R8))
++	lw	r9, (sp+F(R9))
++	lw	r10, (sp+F(R10))
++	lw	r11, (sp+F(R11))
++	lw	r12, (sp+F(R12))
++	lw	r13, (sp+F(R13))
++	lw	r14, (sp+F(R14))
++	lw	r15, (sp+F(R15))
++	lw	r16, (sp+F(R16))
++	lw	r17, (sp+F(R17))
++	lw	r18, (sp+F(R18))
++	lw	r19, (sp+F(R19))
++	lw	r20, (sp+F(R20))
++	lw	r21, (sp+F(R21))
++	lw	r22, (sp+F(R22))
++	lw	r23, (sp+F(R23))
++	lw	r24, (sp+F(R24))
++	lw	r25, (sp+F(R25))
++	lw	gp, (sp+F(GP))
++	lw	fp, (sp+F(FP))
++	lw	ra, (sp+F(RA))
++	lw	ea, (sp+F(EA))
++	lw	ba, (sp+F(BA))
++	lw	sp, (sp+F(SP))
++	eret
++
++	.text
++/*
++ * struct task_struct *__switch_to(struct task_struct *prev,
++ *				   struct task_struct *next)
++ *
++ * Returns prev.  Interrupts are off.
++ */
++ENTRY(__switch_to)
++	addi	sp, sp, -SF_SIZE
++	sw	(sp+SF_R(11)), r11
++	sw	(sp+SF_R(12)), r12
++	sw	(sp+SF_R(13)), r13
++	sw	(sp+SF_R(14)), r14
++	sw	(sp+SF_R(15)), r15
++	sw	(sp+SF_R(16)), r16
++	sw	(sp+SF_R(17)), r17
++	sw	(sp+SF_R(18)), r18
++	sw	(sp+SF_R(19)), r19
++	sw	(sp+SF_R(20)), r20
++	sw	(sp+SF_R(21)), r21
++	sw	(sp+SF_R(22)), r22
++	sw	(sp+SF_R(23)), r23
++	sw	(sp+SF_R(24)), r24
++	sw	(sp+SF_R(25)), r25
++	sw	(sp+SF_GP), gp
++	sw	(sp+SF_FP), fp
++	sw	(sp+SF_RA), ra
++
++	mvi	r4, TASK_THREAD_KSP
++	add	r3, r1, r4
++	sw	(r3+0), sp
++	add	r3, r2, r4
++	lw	sp, (r3+0)
++
++	mvhi	r3, hi(__current_task)
++	ori	r3, r3, lo(__current_task)
++	sw	(r3+0), r2
++
++	lw	r11, (sp+SF_R(11))
++	lw	r12, (sp+SF_R(12))
++	lw	r13, (sp+SF_R(13))
++	lw	r14, (sp+SF_R(14))
++	lw	r15, (sp+SF_R(15))
++	lw	r16, (sp+SF_R(16))
++	lw	r17, (sp+SF_R(17))
++	lw	r18, (sp+SF_R(18))
++	lw	r19, (sp+SF_R(19))
++	lw	r20, (sp+SF_R(20))
++	lw	r21, (sp+SF_R(21))
++	lw	r22, (sp+SF_R(22))
++	lw	r23, (sp+SF_R(23))
++	lw	r24, (sp+SF_R(24))
++	lw	r25, (sp+SF_R(25))
++	lw	gp, (sp+SF_GP)
++	lw	fp, (sp+SF_FP)
++	lw	ra, (sp+SF_RA)
++	addi	sp, sp, SF_SIZE
++	ret
++
++/*
++ * The first code of a new task, see copy_thread(): r1 is the previous task
++ * from __switch_to, r11 the function of a kernel thread or 0 and r12 its
++ * argument.  If the function returns, kernel_execve() has filled the frame
++ * at sp for user mode.
++ */
++ENTRY(ret_from_fork)
++	mv	r2, r11
++	mv	r3, r12
++	addi	r4, sp, 4
++	calli	lm32_ret_from_fork
++	bi	ret_from_exception
+diff --git a/arch/lm32/kernel/head.S b/arch/lm32/kernel/head.S
+new file mode 100644
+index 000000000..94a6766e7
+--- /dev/null
++++ b/arch/lm32/kernel/head.S
+@@ -0,0 +1,48 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#include <linux/init.h>
++#include <linux/linkage.h>
++#include <asm/asm-offsets.h>
++#include <asm/thread_info.h>
++
++/*
++ * The boot loader passes in
++ *   r1  command line, or 0
++ *   r2  start of the initrd, or 0
++ *   r3  end of the initrd
++ * The device tree is linked into the kernel.
++ */
++	__HEAD
++ENTRY(_start)
++	xor	r0, r0, r0		/* r0 is not hardwired to zero */
++	wcsr	IE, r0			/* disable interrupts */
++	wcsr	IM, r0
++
++	/* the code may have been loaded by the CPU */
++	nop
++	nop
++	nop
++	nop
++	wcsr	ICC, r0
++	nop
++	nop
++	nop
++	nop
++
++	/* clear bss */
++	mvhi	r10, hi(__bss_start)
++	ori	r10, r10, lo(__bss_start)
++	mvhi	r11, hi(__bss_stop)
++	ori	r11, r11, lo(__bss_stop)
++1:
++	bgeu	r10, r11, 2f
++	sw	(r10+0), r0
++	addi	r10, r10, 4
++	bi	1b
++2:
++	/* leave the room of task_pt_regs() at the top of the stack */
++	mvhi	sp, hi(init_thread_union + THREAD_SIZE - PT_SIZE - 4)
++	ori	sp, sp, lo(init_thread_union + THREAD_SIZE - PT_SIZE - 4)
++	mvi	fp, 0			/* terminate the frame pointer */
++
++	calli	lm32_start_kernel
++3:	bi	3b
+diff --git a/arch/lm32/kernel/irq.c b/arch/lm32/kernel/irq.c
+new file mode 100644
+index 000000000..9672bd9e6
+--- /dev/null
++++ b/arch/lm32/kernel/irq.c
+@@ -0,0 +1,170 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * The interrupt controller of the LatticeMico32 CPU.
++ *
++ * Every input sets a bit in IP that stays set until it is written with one.
++ * For a level interrupt this has to be done after the device has released the
++ * line, as the bit is set again at once before; for an edge interrupt it has
++ * to be done before the handler runs, so that no new edge is lost.
++ *
++ * The device tree gives the type in the second interrupt cell.  With a single
++ * cell the interrupts are level triggered.
++ */
++
++#include <linux/entry-common.h>
++#include <linux/init.h>
++#include <linux/irq.h>
++#include <linux/irqchip.h>
++#include <linux/irqdomain.h>
++#include <linux/linkage.h>
++#include <linux/of.h>
++#include <linux/seq_file.h>
++
++#include <asm/irq_regs.h>
++
++#define LM32_NR_HWIRQS	32
++
++asmlinkage void do_irq(struct pt_regs *regs);
++
++static struct irq_domain *lm32_pic_domain __ro_after_init;
++static unsigned long irq_err_count;
++
++static inline u32 lm32_pic_im(void)
++{
++	u32 im;
++
++	asm volatile("rcsr	%0, IM" : "=r" (im));
++	return im;
++}
++
++static inline void lm32_pic_set_im(u32 im)
++{
++	asm volatile("wcsr	IM, %0" : : "r" (im));
++}
++
++static inline u32 lm32_pic_ip(void)
++{
++	u32 ip;
++
++	asm volatile("rcsr	%0, IP" : "=r" (ip));
++	return ip;
++}
++
++static inline void lm32_pic_clear_ip(u32 ip)
++{
++	asm volatile("wcsr	IP, %0" : : "r" (ip));
++}
++
++static void lm32_pic_irq_mask(struct irq_data *d)
++{
++	lm32_pic_set_im(lm32_pic_im() & ~BIT(irqd_to_hwirq(d)));
++}
++
++static void lm32_pic_irq_unmask(struct irq_data *d)
++{
++	if (irqd_is_level_type(d))
++		lm32_pic_clear_ip(BIT(irqd_to_hwirq(d)));
++	lm32_pic_set_im(lm32_pic_im() | BIT(irqd_to_hwirq(d)));
++}
++
++static void lm32_pic_irq_ack(struct irq_data *d)
++{
++	lm32_pic_clear_ip(BIT(irqd_to_hwirq(d)));
++}
++
++static int lm32_pic_irq_set_type(struct irq_data *d, unsigned int type)
++{
++	switch (type) {
++	case IRQ_TYPE_LEVEL_HIGH:
++		irq_set_handler_locked(d, handle_level_irq);
++		return 0;
++	case IRQ_TYPE_EDGE_RISING:
++		irq_set_handler_locked(d, handle_edge_irq);
++		return 0;
++	}
++	return -EINVAL;
++}
++
++static struct irq_chip lm32_pic_chip = {
++	.name		= "LM32 PIC",
++	.irq_ack	= lm32_pic_irq_ack,
++	.irq_mask	= lm32_pic_irq_mask,
++	.irq_unmask	= lm32_pic_irq_unmask,
++	.irq_set_type	= lm32_pic_irq_set_type,
++};
++
++static int lm32_pic_map(struct irq_domain *domain, unsigned int irq,
++			irq_hw_number_t hw)
++{
++	irq_set_chip_and_handler(irq, &lm32_pic_chip, handle_level_irq);
++	irq_set_status_flags(irq, IRQ_LEVEL);
++	irqd_set_trigger_type(irq_get_irq_data(irq), IRQ_TYPE_LEVEL_HIGH);
++	return 0;
++}
++
++static const struct irq_domain_ops lm32_pic_domain_ops = {
++	.map	= lm32_pic_map,
++	.xlate	= irq_domain_xlate_onetwocell,
++};
++
++static int __init lm32_pic_init(struct device_node *np,
++				struct device_node *parent)
++{
++	lm32_pic_set_im(0);
++
++	lm32_pic_domain = irq_domain_create_linear(of_fwnode_handle(np),
++						   LM32_NR_HWIRQS,
++						   &lm32_pic_domain_ops, NULL);
++	if (!lm32_pic_domain)
++		panic("%pOF: cannot register the interrupt controller\n", np);
++
++	/* also for devices without an interrupt-parent */
++	irq_set_default_domain(lm32_pic_domain);
++	return 0;
++}
++IRQCHIP_DECLARE(lm32_pic, "lattice,mico32-pic", lm32_pic_init);
++
++void __init init_IRQ(void)
++{
++	irqchip_init();
++	if (!lm32_pic_domain)
++		panic("No lattice,mico32-pic in the device tree\n");
++}
++
++int arch_show_interrupts(struct seq_file *p, int prec)
++{
++	seq_printf(p, "%*s: %10lu\n", prec, "ERR", irq_err_count);
++	return 0;
++}
++
++asmlinkage __visible noinstr void do_irq(struct pt_regs *regs)
++{
++	struct pt_regs *old_regs;
++	irqentry_state_t state;
++	u32 pending;
++
++	/*
++	 * Hardware hazard: sometimes an interrupt is taken although it has
++	 * just been disabled.  Go back, it stays pending.
++	 */
++	if (unlikely(regs_irqs_disabled(regs)))
++		return;
++
++	state = irqentry_enter(regs);
++	instrumentation_begin();
++	irq_enter_rcu();
++	old_regs = set_irq_regs(regs);
++
++	pending = lm32_pic_ip() & lm32_pic_im();
++	if (unlikely(!pending))
++		irq_err_count++;
++	while (pending) {
++		generic_handle_domain_irq(lm32_pic_domain, __ffs(pending));
++		pending = lm32_pic_ip() & lm32_pic_im();
++	}
++
++	set_irq_regs(old_regs);
++	irq_exit_rcu();
++	instrumentation_end();
++	irqentry_exit(regs, state);
++}
+diff --git a/arch/lm32/kernel/module.c b/arch/lm32/kernel/module.c
+new file mode 100644
+index 000000000..26ca9a497
+--- /dev/null
++++ b/arch/lm32/kernel/module.c
+@@ -0,0 +1,155 @@
++// SPDX-License-Identifier: GPL-2.0
++#include <linux/elf.h>
++#include <linux/kernel.h>
++#include <linux/moduleloader.h>
++#include <linux/sizes.h>
++#include <linux/string.h>
++
++/*
++ * calli and bi reach +-128 MiB, but QEMU (up to 6.0, the last version with
++ * lm32) sign extends the offset wrongly and only gets +-32 MiB right.  Modules
++ * can be anywhere in the memory without an MMU, so go through a veneer for
++ * everything farther than that:
++ *
++ *	mvhi	r10, hi(target)
++ *	ori	r10, r10, lo(target)
++ *	b	r10
++ *
++ * r10 is call clobbered and not used for arguments.
++ */
++#define CALL_RANGE	SZ_32M
++
++struct plt_entry {
++	u32 insn[3];
++};
++
++static u32 module_plt_entry(Elf32_Shdr *sechdrs, struct module *me, u32 target)
++{
++	struct plt_entry *plt;
++	unsigned int i;
++
++	plt = (void *)sechdrs[me->arch.plt_shndx].sh_addr;
++
++	for (i = 0; i < me->arch.plt_max; i++, plt++) {
++		const struct plt_entry new = { {
++			0x780a0000 | (target >> 16),
++			0x394a0000 | (target & 0xffff),
++			0xc1400000,
++		} };
++
++		if (!plt->insn[0])
++			*plt = new;
++		if (!memcmp(plt, &new, sizeof(new)))
++			return (u32)plt;
++	}
++	return 0;
++}
++
++int module_frob_arch_sections(Elf_Ehdr *hdr, Elf_Shdr *sechdrs,
++			      char *secstrings, struct module *me)
++{
++	unsigned int i, j, count = 0;
++	Elf32_Shdr *plt = NULL;
++	Elf32_Sym *syms = NULL;
++
++	for (i = 1; i < hdr->e_shnum; i++) {
++		if (!strcmp(secstrings + sechdrs[i].sh_name, ".plt")) {
++			plt = &sechdrs[i];
++			me->arch.plt_shndx = i;
++		} else if (sechdrs[i].sh_type == SHT_SYMTAB) {
++			syms = (void *)hdr + sechdrs[i].sh_offset;
++		}
++	}
++	if (!plt || !syms) {
++		pr_err("%s: no .plt section or symbol table\n", me->name);
++		return -ENOEXEC;
++	}
++
++	/* the worst case: every call to another section needs a veneer */
++	for (i = 1; i < hdr->e_shnum; i++) {
++		Elf32_Rela *rel = (void *)hdr + sechdrs[i].sh_offset;
++
++		if (sechdrs[i].sh_type != SHT_RELA)
++			continue;
++		if (!(sechdrs[sechdrs[i].sh_info].sh_flags & SHF_EXECINSTR))
++			continue;
++		for (j = 0; j < sechdrs[i].sh_size / sizeof(*rel); j++)
++			if (ELF32_R_TYPE(rel[j].r_info) == R_LM32_CALL &&
++			    syms[ELF32_R_SYM(rel[j].r_info)].st_shndx !=
++			    sechdrs[i].sh_info)
++				count++;
++	}
++
++	me->arch.plt_max = count;
++	plt->sh_type = SHT_NOBITS;
++	plt->sh_flags = SHF_EXECINSTR | SHF_ALLOC;
++	plt->sh_addralign = sizeof(u32);
++	plt->sh_size = count * sizeof(struct plt_entry);
++	return 0;
++}
++
++int apply_relocate_add(Elf32_Shdr *sechdrs, const char *strtab,
++		       unsigned int symindex, unsigned int relsec,
++		       struct module *me)
++{
++	Elf32_Rela *rel = (void *)sechdrs[relsec].sh_addr;
++	unsigned int i;
++
++	for (i = 0; i < sechdrs[relsec].sh_size / sizeof(*rel); i++) {
++		u32 *loc = (void *)sechdrs[sechdrs[relsec].sh_info].sh_addr +
++			   rel[i].r_offset;
++		Elf32_Sym *sym = (Elf32_Sym *)sechdrs[symindex].sh_addr +
++				 ELF32_R_SYM(rel[i].r_info);
++		u32 val = sym->st_value + rel[i].r_addend;
++		s32 offset = val - (u32)loc;
++
++		switch (ELF32_R_TYPE(rel[i].r_info)) {
++		case R_LM32_NONE:
++			break;
++		case R_LM32_8:
++			*(u8 *)loc = val;
++			break;
++		case R_LM32_16:
++			*(u16 *)loc = val;
++			break;
++		case R_LM32_32:
++			/* may be unaligned in a packed structure */
++			memcpy(loc, &val, sizeof(val));
++			break;
++		case R_LM32_HI16:
++			*loc = (*loc & 0xffff0000) | (val >> 16);
++			break;
++		case R_LM32_LO16:
++			*loc = (*loc & 0xffff0000) | (val & 0xffff);
++			break;
++		case R_LM32_CALL:
++			if (offset < -CALL_RANGE || offset >= CALL_RANGE) {
++				val = module_plt_entry(sechdrs, me, val);
++				if (!val)
++					goto overflow;
++				offset = val - (u32)loc;
++				if (offset < -CALL_RANGE ||
++				    offset >= CALL_RANGE)
++					goto overflow;
++			}
++			*loc = (*loc & 0xfc000000) |
++			       ((offset >> 2) & 0x03ffffff);
++			break;
++		case R_LM32_BRANCH:
++			if (offset < -SZ_128K || offset >= SZ_128K)
++				goto overflow;
++			*loc = (*loc & 0xffff0000) | ((offset >> 2) & 0xffff);
++			break;
++		default:
++			pr_err("%s: unknown relocation: %u\n", me->name,
++			       ELF32_R_TYPE(rel[i].r_info));
++			return -ENOEXEC;
++		}
++		continue;
++overflow:
++		pr_err("%s: relocation out of range: %s\n", me->name,
++		       strtab + sym->st_name);
++		return -ENOEXEC;
++	}
++	return 0;
++}
+diff --git a/arch/lm32/kernel/process.c b/arch/lm32/kernel/process.c
+new file mode 100644
+index 000000000..bf8d6d078
+--- /dev/null
++++ b/arch/lm32/kernel/process.c
+@@ -0,0 +1,150 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++/*
++ * (C) Copyright 2007
++ *     Theobroma Systems <www.theobroma-systems.com>
++ *
++ * This file handles the architecture-dependent parts of process handling.
++ */
++
++#include <linux/cpu.h>
++#include <linux/entry-common.h>
++#include <linux/export.h>
++#include <linux/mm.h>
++#include <linux/ptrace.h>
++#include <linux/reboot.h>
++#include <linux/sched.h>
++#include <linux/sched/debug.h>
++#include <linux/sched/task.h>
++#include <linux/sched/task_stack.h>
++#include <linux/pm.h>
++
++#include "switch_frame.h"
++
++asmlinkage void ret_from_fork(void);
++asmlinkage void lm32_ret_from_fork(struct task_struct *prev, int (*fn)(void *),
++				   void *arg, struct pt_regs *regs);
++
++struct task_struct *__current_task __read_mostly = &init_task;
++EXPORT_SYMBOL(__current_task);
++
++void (*pm_power_off)(void);
++EXPORT_SYMBOL(pm_power_off);
++
++/*
++ * The CPU has no wait instruction.  This one does nothing on the hardware,
++ * but QEMU stops there until an interrupt is pending, enabled or not.
++ */
++void arch_cpu_idle(void)
++{
++	asm volatile("and	r0, r0, r0" : : : "memory");
++}
++
++void machine_restart(char *cmd)
++{
++	do_kernel_restart(cmd);
++	pr_emerg("Restart is not possible, system halted\n");
++	local_irq_disable();
++	for (;;)
++		arch_cpu_idle();
++}
++
++void machine_halt(void)
++{
++	local_irq_disable();
++	for (;;)
++		arch_cpu_idle();
++}
++
++void machine_power_off(void)
++{
++	do_kernel_power_off();
++	machine_halt();
++}
++
++void show_regs(struct pt_regs *regs)
++{
++	static const char * const names[] = {
++		"r0", "r1", "r2", "r3", "r4", "r5", "r6", "r7",
++		"r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15",
++		"r16", "r17", "r18", "r19", "r20", "r21", "r22", "r23",
++		"r24", "r25", "gp", "fp", "sp", "ra", "ea", "ba"
++	};
++	unsigned long *reg = (unsigned long *)&regs->user_regs;
++	unsigned int i;
++
++	show_regs_print_info(KERN_DEFAULT);
++
++	for (i = 0; i < ARRAY_SIZE(names); i++)
++		printk("%s%3s: %08lx", i % 4 ? KERN_CONT " " : KERN_DEFAULT,
++		       names[i], reg[i]);
++	printk(KERN_DEFAULT " ie: %08lx mode: %s\n", regs->ie,
++	       user_mode(regs) ? "user" : "kernel");
++	if (!user_mode(regs)) {
++		printk(KERN_DEFAULT "PC is at %pS\n", (void *)regs->ea);
++		printk(KERN_DEFAULT "RA is at %pS\n", (void *)regs->ra);
++	}
++}
++
++void flush_thread(void)
++{
++}
++
++/* no stack unwinding */
++unsigned long __get_wchan(struct task_struct *p)
++{
++	return 0;
++}
++
++/*
++ * The kernel stack of a new task, from the top:
++ *
++ *   struct pt_regs		for the return to user mode, task_pt_regs()
++ *   struct switch_frame	what __switch_to() restores before it "returns"
++ *				to ret_from_fork()
++ *
++ * As sp points to a free word, it is 4 below the frame that it refers to.
++ */
++int copy_thread(struct task_struct *p, const struct kernel_clone_args *args)
++{
++	struct pt_regs *regs = task_pt_regs(p);
++	struct switch_frame *sf = (struct switch_frame *)regs - 1;
++
++	memset(sf, 0, sizeof(*sf));
++	sf->ra = (unsigned long)ret_from_fork;
++	p->thread.ksp = (unsigned long)sf - 4;
++
++	if (unlikely(args->fn)) {
++		memset(regs, 0, sizeof(*regs));
++		regs->pt_mode = PT_MODE_KERNEL;
++		regs->syscallno = NO_SYSCALL;
++		sf->r11 = (unsigned long)args->fn;
++		sf->r12 = (unsigned long)args->fn_arg;
++	} else {
++		*regs = *current_pt_regs();
++		if (args->stack)
++			regs->sp = args->stack;
++		regs->r1 = 0;		/* result of clone() in the child */
++	}
++
++	return 0;
++}
++
++asmlinkage __visible void lm32_ret_from_fork(struct task_struct *prev,
++					     int (*fn)(void *), void *arg,
++					     struct pt_regs *regs)
++{
++	schedule_tail(prev);
++	if (unlikely(fn))
++		fn(arg);
++	syscall_exit_to_user_mode(regs);
++}
++
++void start_thread(struct pt_regs *regs, unsigned long pc, unsigned long sp)
++{
++	memset(regs, 0, sizeof(*regs));
++	regs->pt_mode = PT_MODE_USER;
++	regs->syscallno = NO_SYSCALL;
++	regs->ea = pc;
++	regs->sp = sp;
++	regs->fp = current->mm->start_data;
++}
+diff --git a/arch/lm32/kernel/ptrace.c b/arch/lm32/kernel/ptrace.c
+new file mode 100644
+index 000000000..a95b4a774
+--- /dev/null
++++ b/arch/lm32/kernel/ptrace.c
+@@ -0,0 +1,121 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++/*
++ * (C) Copyright 2007
++ *     Theobroma Systems <www.theobroma-systems.com>
++ */
++
++#include <linux/elf.h>
++#include <linux/ptrace.h>
++#include <linux/regset.h>
++#include <linux/sched.h>
++#include <linux/sched/task_stack.h>
++#include <linux/uaccess.h>
++
++static int genregs_get(struct task_struct *target,
++		       const struct user_regset *regset, struct membuf to)
++{
++	return membuf_write(&to, &task_pt_regs(target)->user_regs,
++			    sizeof(struct user_pt_regs));
++}
++
++static int genregs_set(struct task_struct *target,
++		       const struct user_regset *regset,
++		       unsigned int pos, unsigned int count,
++		       const void *kbuf, const void __user *ubuf)
++{
++	struct pt_regs *regs = task_pt_regs(target);
++	struct user_pt_regs new = regs->user_regs;
++	int ret;
++
++	ret = user_regset_copyin(&pos, &count, &kbuf, &ubuf, &new, 0, -1);
++	if (ret)
++		return ret;
++
++	new.r0 = 0;
++	new.pt_mode = PT_MODE_USER;
++	regs->user_regs = new;
++	return 0;
++}
++
++enum lm32_regset {
++	REGSET_GENERAL,
++};
++
++static const struct user_regset lm32_regsets[] = {
++	[REGSET_GENERAL] = {
++		USER_REGSET_NOTE_TYPE(PRSTATUS),
++		.n		= ELF_NGREG,
++		.size		= sizeof(elf_greg_t),
++		.align		= sizeof(elf_greg_t),
++		.regset_get	= genregs_get,
++		.set		= genregs_set,
++	},
++};
++
++static const struct user_regset_view user_lm32_view = {
++	.name		= "lm32",
++	.e_machine	= ELF_ARCH,
++	.regsets	= lm32_regsets,
++	.n		= ARRAY_SIZE(lm32_regsets),
++};
++
++const struct user_regset_view *task_user_regset_view(struct task_struct *task)
++{
++	return &user_lm32_view;
++}
++
++void ptrace_disable(struct task_struct *child)
++{
++	/* nothing to do - we have no single step */
++}
++
++/* addr is the number of the register, not an offset */
++static int ptrace_peekusr(struct task_struct *child, unsigned long addr,
++			  unsigned long __user *data)
++{
++	unsigned long val;
++
++	switch (addr) {
++	case 0 ... 31:
++		val = ((unsigned long *)&task_pt_regs(child)->user_regs)[addr];
++		break;
++	case PT_TEXT_ADDR:
++		val = child->mm->start_code;
++		break;
++	case PT_TEXT_END_ADDR:
++		val = child->mm->end_code;
++		break;
++	case PT_DATA_ADDR:
++		val = child->mm->start_data;
++		break;
++	default:
++		return -EIO;
++	}
++	return put_user(val, data);
++}
++
++long arch_ptrace(struct task_struct *child, long request, unsigned long addr,
++		 unsigned long data)
++{
++	void __user *datap = (void __user *)data;
++
++	switch (request) {
++	case PTRACE_PEEKUSR:
++		return ptrace_peekusr(child, addr, datap);
++	case PTRACE_POKEUSR:
++		if (addr < 1 || addr > 31)
++			return -EIO;
++		((unsigned long *)&task_pt_regs(child)->user_regs)[addr] = data;
++		return 0;
++	case PTRACE_GETREGS:
++		return copy_regset_to_user(child, &user_lm32_view,
++					   REGSET_GENERAL, 0,
++					   sizeof(struct user_pt_regs), datap);
++	case PTRACE_SETREGS:
++		return copy_regset_from_user(child, &user_lm32_view,
++					     REGSET_GENERAL, 0,
++					     sizeof(struct user_pt_regs), datap);
++	default:
++		return ptrace_request(child, request, addr, data);
++	}
++}
+diff --git a/arch/lm32/kernel/setup.c b/arch/lm32/kernel/setup.c
+new file mode 100644
+index 000000000..28f711dea
+--- /dev/null
++++ b/arch/lm32/kernel/setup.c
+@@ -0,0 +1,148 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++/*
++ * (C) Copyright 2007
++ *     Theobroma Systems <www.theobroma-systems.com>
++ *
++ * This file handles the architecture-dependent parts of system setup.
++ */
++
++#include <linux/delay.h>
++#include <linux/init.h>
++#include <linux/initrd.h>
++#include <linux/linkage.h>
++#include <linux/memblock.h>
++#include <linux/mm.h>
++#include <linux/of_fdt.h>
++#include <linux/seq_file.h>
++#include <linux/start_kernel.h>
++#include <linux/string.h>
++
++#include <asm/sections.h>
++#include <asm/setup.h>
++
++extern char __dtb_builtin[];
++
++unsigned long memory_start;
++EXPORT_SYMBOL(memory_start);
++unsigned long memory_end;
++EXPORT_SYMBOL(memory_end);
++
++static const char *boot_cmdline __initdata;
++
++asmlinkage void lm32_start_kernel(const char *cmdline, unsigned long initrd,
++				  unsigned long initrd_e);
++void __init paging_init(void);
++
++asmlinkage __visible void __init lm32_start_kernel(const char *cmdline,
++						   unsigned long initrd,
++						   unsigned long initrd_e)
++{
++	boot_cmdline = cmdline;
++#ifdef CONFIG_BLK_DEV_INITRD
++	if (initrd && initrd < initrd_e) {
++		initrd_start = initrd;
++		initrd_end = initrd_e;
++		initrd_below_start_ok = 1;
++	}
++#endif
++	start_kernel();
++}
++
++static void __init setup_memory(void)
++{
++	memory_start = memblock_start_of_DRAM();
++	memory_end = memblock_end_of_DRAM() & PAGE_MASK;
++
++	if (__pa(_text) < memory_start || __pa(_end) > memory_end)
++		panic("The kernel is not in the memory of the device tree\n");
++
++	memblock_reserve(__pa(_text), _end - _text);
++
++#ifdef CONFIG_BLK_DEV_INITRD
++	if (initrd_start) {
++		if (initrd_start < memory_start || initrd_end > memory_end ||
++		    initrd_start < __pa(_end)) {
++			pr_err("initrd (0x%lx-0x%lx) overlaps the kernel or is not in memory - disabled\n",
++			       initrd_start, initrd_end);
++			initrd_start = initrd_end = 0;
++		} else {
++			memblock_reserve(initrd_start,
++					 initrd_end - initrd_start);
++		}
++	}
++#endif
++
++	early_init_fdt_reserve_self();
++	early_init_fdt_scan_reserved_mem();
++
++	min_low_pfn = PFN_UP(memory_start);
++	max_low_pfn = PFN_DOWN(memory_end);
++	max_pfn = max_low_pfn;
++
++	memblock_dump_all();
++}
++
++void __init setup_arch(char **cmdline_p)
++{
++	if (!early_init_dt_scan(__dtb_builtin, __pa(__dtb_builtin)))
++		panic("The built-in device tree is not valid\n");
++
++	/* a command line from the boot loader overrides the device tree's */
++	if (!IS_ENABLED(CONFIG_CMDLINE_FORCE) && boot_cmdline && *boot_cmdline)
++		strscpy(boot_command_line, boot_cmdline, COMMAND_LINE_SIZE);
++
++	*cmdline_p = boot_command_line;
++
++	setup_initial_init_mm(_stext, _etext, _edata, _end);
++
++#ifdef CONFIG_SERIAL_EARLYCON
++	if (IS_ENABLED(CONFIG_EARLY_PRINTK))
++		early_init_dt_scan_chosen_stdout();
++#endif
++	parse_early_param();
++
++	setup_memory();
++	paging_init();
++	unflatten_and_copy_device_tree();
++}
++
++static int show_cpuinfo(struct seq_file *m, void *v)
++{
++	unsigned long cfg;
++
++	asm volatile("rcsr	%0, CFG" : "=r" (cfg));
++
++	seq_printf(m, "CPU:\t\tlm32\n"
++		      "Revision:\t%lu\n"
++		      "MMU:\t\tnone\n"
++		      "FPU:\t\tnone\n"
++		      "BogoMips:\t%lu.%02lu\n"
++		      "Calibration:\t%lu loops\n",
++		   cfg >> 26,
++		   loops_per_jiffy / (500000 / HZ),
++		   (loops_per_jiffy / (5000 / HZ)) % 100,
++		   loops_per_jiffy * HZ);
++	return 0;
++}
++
++static void *c_start(struct seq_file *m, loff_t *pos)
++{
++	return *pos < 1 ? (void *)1 : NULL;
++}
++
++static void *c_next(struct seq_file *m, void *v, loff_t *pos)
++{
++	++*pos;
++	return NULL;
++}
++
++static void c_stop(struct seq_file *m, void *v)
++{
++}
++
++const struct seq_operations cpuinfo_op = {
++	.start	= c_start,
++	.next	= c_next,
++	.stop	= c_stop,
++	.show	= show_cpuinfo,
++};
+diff --git a/arch/lm32/kernel/signal.c b/arch/lm32/kernel/signal.c
+new file mode 100644
+index 000000000..56edfe0dc
+--- /dev/null
++++ b/arch/lm32/kernel/signal.c
+@@ -0,0 +1,184 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++/*
++ * (C) Copyright 2007
++ *     Theobroma Systems <www.theobroma-systems.com>
++ *
++ * Based on
++ *  arch/v850/kernel/signal.c
++ *  Copyright (C) 2001,02,03  NEC Electronics Corporation
++ *  Copyright (C) 2001,02,03  Miles Bader <miles@gnu.org>
++ *  Copyright (C) 1999,2000,2002  Niibe Yutaka & Kaz Kojima
++ *  Copyright (C) 1991,1992  Linus Torvalds
++ */
++
++#include <linux/entry-common.h>
++#include <linux/errno.h>
++#include <linux/kernel.h>
++#include <linux/linkage.h>
++#include <linux/ptrace.h>
++#include <linux/sched.h>
++#include <linux/signal.h>
++#include <linux/syscalls.h>
++#include <linux/uaccess.h>
++
++#include <asm/cacheflush.h>
++#include <asm/syscalls.h>
++#include <asm/ucontext.h>
++
++/* C libraries and unwinders know this layout, do not change it */
++struct rt_sigframe {
++	struct siginfo info;
++	struct ucontext uc;
++	unsigned long tramp[2];	/* signal trampoline */
++};
++
++asmlinkage long sys_rt_sigreturn(void)
++{
++	struct pt_regs *regs = current_pt_regs();
++	struct rt_sigframe __user *frame;
++	struct user_pt_regs user_regs;
++	sigset_t set;
++
++	/* Always make any pending restarted system calls return -EINTR */
++	current->restart_block.fn = do_no_restart_syscall;
++
++	frame = (struct rt_sigframe __user *)(regs->sp + 4);
++
++	if ((unsigned long)frame & 3)
++		goto badframe;
++	if (!access_ok(frame, sizeof(*frame)))
++		goto badframe;
++	if (__copy_from_user(&set, &frame->uc.uc_sigmask, sizeof(set)))
++		goto badframe;
++	if (__copy_from_user(&user_regs, &frame->uc.uc_mcontext.regs,
++			     sizeof(user_regs)))
++		goto badframe;
++
++	set_current_blocked(&set);
++
++	user_regs.pt_mode = PT_MODE_USER;
++	regs->user_regs = user_regs;
++	regs->syscallno = NO_SYSCALL;	/* no restart of the old system call */
++
++	if (restore_altstack(&frame->uc.uc_stack))
++		goto badframe;
++
++	return regs->r1;
++
++badframe:
++	force_sig(SIGSEGV);
++	return 0;
++}
++
++static void __user *get_sigframe(struct ksignal *ksig, struct pt_regs *regs,
++				 size_t frame_size)
++{
++	return (void __user *)((sigsp(regs->sp, ksig) - frame_size) & -8UL);
++}
++
++static int setup_rt_frame(struct ksignal *ksig, sigset_t *set,
++			  struct pt_regs *regs)
++{
++	struct rt_sigframe __user *frame;
++	unsigned long tramp;
++	int err = 0;
++
++	frame = get_sigframe(ksig, regs, sizeof(*frame));
++
++	if (!access_ok((void __user *)((unsigned long)frame - 4),
++		       sizeof(*frame) + 4))
++		return -EFAULT;
++
++	err |= copy_siginfo_to_user(&frame->info, &ksig->info);
++
++	err |= __put_user(0, &frame->uc.uc_flags);
++	err |= __put_user(NULL, &frame->uc.uc_link);
++	err |= __save_altstack(&frame->uc.uc_stack, regs->sp);
++	err |= __copy_to_user(&frame->uc.uc_mcontext.regs, &regs->user_regs,
++			      sizeof(regs->user_regs));
++	err |= __put_user(set->sig[0], &frame->uc.uc_mcontext.oldmask);
++	err |= __copy_to_user(&frame->uc.uc_sigmask, set, sizeof(*set));
++
++	/* mvi r8, __NR_rt_sigreturn */
++	err |= __put_user(0x34080000 | __NR_rt_sigreturn, &frame->tramp[0]);
++	/* scall */
++	err |= __put_user(0xac000007, &frame->tramp[1]);
++	if (err)
++		return -EFAULT;
++
++	tramp = (unsigned long)&frame->tramp[0];
++	flush_icache_range(tramp, tramp + sizeof(frame->tramp));
++
++	regs->ea = (unsigned long)ksig->ka.sa.sa_handler;
++	regs->ra = tramp;
++	/* sp points to a free word */
++	regs->sp = (unsigned long)frame - 4;
++	regs->r1 = ksig->sig;
++	regs->r2 = (unsigned long)&frame->info;
++	regs->r3 = (unsigned long)&frame->uc;
++
++	return 0;
++}
++
++static void handle_signal(struct ksignal *ksig, struct pt_regs *regs)
++{
++	int ret;
++
++	rseq_signal_deliver(ksig, regs);
++
++	ret = setup_rt_frame(ksig, sigmask_to_save(), regs);
++
++	signal_setup_done(ret, ksig, 0);
++}
++
++/* called by the generic entry code on the way back to user mode */
++void arch_do_signal_or_restart(struct pt_regs *regs)
++{
++	unsigned long continue_addr = 0, restart_addr = 0;
++	int retval = 0;
++	struct ksignal ksig;
++	bool syscall = regs->syscallno != NO_SYSCALL;
++
++	if (syscall) {
++		continue_addr = regs->ea;
++		restart_addr = continue_addr - 4;	/* the scall */
++		retval = regs->r1;
++
++		/* a second signal must not restart it once more */
++		regs->syscallno = NO_SYSCALL;
++
++		/*
++		 * Prepare for the restart here, so that a debugger sees the
++		 * already changed pc.
++		 */
++		switch (retval) {
++		case -ERESTARTNOHAND:
++		case -ERESTARTSYS:
++		case -ERESTARTNOINTR:
++		case -ERESTART_RESTARTBLOCK:
++			regs->r1 = regs->orig_r1;
++			regs->ea = restart_addr;
++			break;
++		}
++	}
++
++	if (get_signal(&ksig)) {
++		/* depending on the signal the call fails with EINTR instead */
++		if (syscall && regs->ea == restart_addr &&
++		    (retval == -ERESTARTNOHAND ||
++		     retval == -ERESTART_RESTARTBLOCK ||
++		     (retval == -ERESTARTSYS &&
++		      !(ksig.ka.sa.sa_flags & SA_RESTART)))) {
++			regs->r1 = -EINTR;
++			regs->ea = continue_addr;
++		}
++		handle_signal(&ksig, regs);
++		return;
++	}
++
++	if (syscall && regs->ea == restart_addr &&
++	    retval == -ERESTART_RESTARTBLOCK)
++		regs->r8 = __NR_restart_syscall;
++
++	restore_saved_sigmask();
++}
+diff --git a/arch/lm32/kernel/switch_frame.h b/arch/lm32/kernel/switch_frame.h
+new file mode 100644
+index 000000000..ba5214e54
+--- /dev/null
++++ b/arch/lm32/kernel/switch_frame.h
+@@ -0,0 +1,22 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef _LM32_KERNEL_SWITCH_FRAME_H
++#define _LM32_KERNEL_SWITCH_FRAME_H
++
++/*
++ * What __switch_to() keeps on the kernel stack of a task that does not run:
++ * the call saved registers, at sp + 4 as sp points to a free word.
++ */
++#define SF_R(n)		(4 + ((n) - 11) * 4)	/* r11 ... r25 */
++#define SF_GP		(4 + 15 * 4)
++#define SF_FP		(4 + 16 * 4)
++#define SF_RA		(4 + 17 * 4)
++#define SF_SIZE		(18 * 4)
++
++#ifndef __ASSEMBLER__
++struct switch_frame {
++	unsigned long r11, r12, r13, r14, r15, r16, r17, r18, r19, r20;
++	unsigned long r21, r22, r23, r24, r25, gp, fp, ra;
++};
++#endif
++
++#endif
+diff --git a/arch/lm32/kernel/syscall_table.c b/arch/lm32/kernel/syscall_table.c
+new file mode 100644
+index 000000000..d751ebaff
+--- /dev/null
++++ b/arch/lm32/kernel/syscall_table.c
+@@ -0,0 +1,41 @@
++// SPDX-License-Identifier: GPL-2.0
++#include <linux/syscalls.h>
++#include <linux/unistd.h>
++
++#include <asm/syscall.h>
++#include <asm/syscalls.h>
++
++/*
++ * The arguments follow the C library's
++ *   int clone(int (*fn)(void *arg), void *child_stack, int flags, void *arg,
++ *             pid_t *ptid, void *tls, pid_t *ctid);
++ * to avoid reshuffling the registers there.  The kernel ignores fn and arg;
++ * ctid is in the sixth register instead of tls, which lm32 has no use for.
++ */
++asmlinkage long sys_lm32_clone(unsigned long fn, unsigned long newsp,
++			       unsigned long clone_flags, unsigned long arg,
++			       int __user *parent_tidptr,
++			       int __user *child_tidptr)
++{
++	struct kernel_clone_args args = {
++		.flags		= lower_32_bits(clone_flags) & ~CSIGNAL,
++		.pidfd		= parent_tidptr,
++		.child_tid	= child_tidptr,
++		.parent_tid	= parent_tidptr,
++		.exit_signal	= lower_32_bits(clone_flags) & CSIGNAL,
++		.stack		= newsp,
++	};
++
++	return kernel_clone(&args);
++}
++
++#define sys_clone	sys_lm32_clone
++#define sys_mmap2	sys_mmap_pgoff
++
++#define __SYSCALL(nr, call)	[nr] = (call),
++#define __SYSCALL_WITH_COMPAT(nr, native, compat)	__SYSCALL(nr, native)
++
++void * const sys_call_table[__NR_syscalls] = {
++	[0 ... __NR_syscalls - 1] = sys_ni_syscall,
++#include <asm/syscall_table_32.h>
++};
+diff --git a/arch/lm32/kernel/time-litex.c b/arch/lm32/kernel/time-litex.c
+new file mode 100644
+index 000000000..2e6344eae
+--- /dev/null
++++ b/arch/lm32/kernel/time-litex.c
+@@ -0,0 +1,162 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * The LiteX Timer core (timer0) and, if the CPU has it, its cycle counter as
++ * clock source.  The timer has 32-bit CSRs, one register per 32-bit word:
++ *
++ *   0x00 load  0x04 reload  0x08 en  0x0c update_value  0x10 value
++ *   0x14 ev_status  0x18 ev_pending  0x1c ev_enable
++ *
++ * The counter runs down from 'load' while en = 1 and restarts from 'reload'
++ * at zero, raising the "zero" event.  reload = 0 gives a one shot.
++ */
++
++#include <linux/clockchips.h>
++#include <linux/clocksource.h>
++#include <linux/init.h>
++#include <linux/interrupt.h>
++#include <linux/litex.h>
++#include <linux/of_address.h>
++#include <linux/of_irq.h>
++#include <linux/sched_clock.h>
++
++#define TIMER_LOAD		0x00
++#define TIMER_RELOAD		0x04
++#define TIMER_EN		0x08
++#define TIMER_EV_PENDING	0x18
++#define TIMER_EV_ENABLE		0x1c
++
++#define TIMER_EV_ZERO		BIT(0)
++
++#define LM32_CFG_CC		BIT(5)	/* the CPU has a cycle counter */
++
++static void __iomem *litex_timer_base __ro_after_init;
++static u32 ticks_per_jiffy __ro_after_init;
++
++static void litex_timer_start(u32 load, u32 reload)
++{
++	litex_write32(litex_timer_base + TIMER_EN, 0);
++	litex_write32(litex_timer_base + TIMER_LOAD, load);
++	litex_write32(litex_timer_base + TIMER_RELOAD, reload);
++	litex_write32(litex_timer_base + TIMER_EV_PENDING, TIMER_EV_ZERO);
++	litex_write32(litex_timer_base + TIMER_EN, 1);
++}
++
++static int litex_timer_set_periodic(struct clock_event_device *evt)
++{
++	litex_timer_start(ticks_per_jiffy - 1, ticks_per_jiffy - 1);
++	return 0;
++}
++
++static int litex_timer_shutdown(struct clock_event_device *evt)
++{
++	litex_write32(litex_timer_base + TIMER_EN, 0);
++	litex_write32(litex_timer_base + TIMER_EV_PENDING, TIMER_EV_ZERO);
++	return 0;
++}
++
++static int litex_timer_set_next_event(unsigned long ticks,
++				      struct clock_event_device *evt)
++{
++	litex_timer_start(ticks, 0);
++	return 0;
++}
++
++static struct clock_event_device litex_clockevent = {
++	.name			= "litex-timer0",
++	.features		= CLOCK_EVT_FEAT_PERIODIC,
++	.rating			= 200,
++	.set_next_event		= litex_timer_set_next_event,
++	.set_state_periodic	= litex_timer_set_periodic,
++	.set_state_oneshot	= litex_timer_shutdown,
++	.set_state_shutdown	= litex_timer_shutdown,
++};
++
++static irqreturn_t litex_timer_irq(int irq, void *dev_id)
++{
++	struct clock_event_device *evt = dev_id;
++
++	litex_write32(litex_timer_base + TIMER_EV_PENDING, TIMER_EV_ZERO);
++	evt->event_handler(evt);
++	return IRQ_HANDLED;
++}
++
++static inline u32 lm32_cycles(void)
++{
++	u32 cc;
++
++	asm volatile("rcsr	%0, CC" : "=r" (cc));
++	return cc;
++}
++
++static u64 lm32_cc_read(struct clocksource *cs)
++{
++	return lm32_cycles();
++}
++
++static u64 notrace lm32_sched_clock_read(void)
++{
++	return lm32_cycles();
++}
++
++static struct clocksource lm32_cc_clocksource = {
++	.name	= "lm32-cc",
++	.rating	= 200,
++	.read	= lm32_cc_read,
++	.mask	= CLOCKSOURCE_MASK(32),
++	.flags	= CLOCK_SOURCE_IS_CONTINUOUS,
++};
++
++static bool __init lm32_has_cycle_counter(void)
++{
++	u32 cfg, start;
++	int i;
++
++	asm volatile("rcsr	%0, CFG" : "=r" (cfg));
++	if (!(cfg & LM32_CFG_CC))
++		return false;
++
++	/* do not trust the bit alone */
++	start = lm32_cycles();
++	for (i = 0; i < 10; i++)
++		if (lm32_cycles() != start)
++			return true;
++	return false;
++}
++
++static int __init litex_timer_init(struct device_node *np)
++{
++	u32 freq = CONFIG_CPU_CLOCK;
++	int irq, ret;
++
++	litex_timer_base = of_iomap(np, 0);
++	if (!litex_timer_base)
++		return -ENXIO;
++	irq = irq_of_parse_and_map(np, 0);
++	if (!irq)
++		return -EINVAL;
++	of_property_read_u32(np, "clock-frequency", &freq);
++	ticks_per_jiffy = DIV_ROUND_CLOSEST(freq, HZ);
++
++	if (lm32_has_cycle_counter()) {
++		sched_clock_register(lm32_sched_clock_read, 32, freq);
++		clocksource_register_hz(&lm32_cc_clocksource, freq);
++		/* one shot mode needs a clock source besides jiffies */
++		litex_clockevent.features |= CLOCK_EVT_FEAT_ONESHOT;
++	} else {
++		pr_info("lm32: no cycle counter, using jiffies as clock source\n");
++	}
++
++	litex_timer_shutdown(&litex_clockevent);
++	ret = request_irq(irq, litex_timer_irq, IRQF_TIMER, "litex-timer0",
++			  &litex_clockevent);
++	if (ret)
++		return ret;
++	litex_write32(litex_timer_base + TIMER_EV_ENABLE, TIMER_EV_ZERO);
++
++	litex_clockevent.cpumask = cpumask_of(0);
++	litex_clockevent.irq = irq;
++	clockevents_config_and_register(&litex_clockevent, freq,
++					100, 0x7fffffff);
++	return 0;
++}
++TIMER_OF_DECLARE(litex_timer, "litex,timer", litex_timer_init);
+diff --git a/arch/lm32/kernel/time-milkymist.c b/arch/lm32/kernel/time-milkymist.c
+new file mode 100644
+index 000000000..30c251678
+--- /dev/null
++++ b/arch/lm32/kernel/time-milkymist.c
+@@ -0,0 +1,163 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * The Milkymist sysctl core as modelled by QEMU (hw/timer/milkymist-sysctl.c):
++ * timer 0 is the clock event device, timer 1 the clock source.  The core also
++ * can switch the machine off and reset it.
++ *
++ * Both timers count up from the counter to the compare register and pulse
++ * their interrupt line then; there is nothing to acknowledge.
++ */
++
++#include <linux/clockchips.h>
++#include <linux/clocksource.h>
++#include <linux/init.h>
++#include <linux/interrupt.h>
++#include <linux/io.h>
++#include <linux/of_address.h>
++#include <linux/of_irq.h>
++#include <linux/reboot.h>
++#include <linux/sched_clock.h>
++
++#define TIMER0_CONTROL		0x10
++#define TIMER0_COMPARE		0x14
++#define TIMER0_COUNTER		0x18
++#define TIMER1_CONTROL		0x20
++#define TIMER1_COMPARE		0x24
++#define TIMER1_COUNTER		0x28
++#define SYSCTL_ICAP		0x40
++#define SYSCTL_CLK_FREQUENCY	0x74
++#define SYSCTL_SYSTEM_ID	0x7c
++
++#define CTRL_ENABLE		BIT(0)
++#define CTRL_AUTORESTART	BIT(1)
++
++#define ICAP_POWER_OFF		0x0e
++
++static void __iomem *sysctl_base __ro_after_init;
++static u32 ticks_per_jiffy __ro_after_init;
++
++static void timer0_start(u32 ticks, u32 flags)
++{
++	iowrite32be(0, sysctl_base + TIMER0_CONTROL);
++	iowrite32be(ticks, sysctl_base + TIMER0_COMPARE);
++	iowrite32be(0, sysctl_base + TIMER0_COUNTER);
++	iowrite32be(CTRL_ENABLE | flags, sysctl_base + TIMER0_CONTROL);
++}
++
++static int milkymist_set_periodic(struct clock_event_device *evt)
++{
++	timer0_start(ticks_per_jiffy, CTRL_AUTORESTART);
++	return 0;
++}
++
++static int milkymist_shutdown(struct clock_event_device *evt)
++{
++	iowrite32be(0, sysctl_base + TIMER0_CONTROL);
++	return 0;
++}
++
++static int milkymist_set_next_event(unsigned long ticks,
++				    struct clock_event_device *evt)
++{
++	timer0_start(ticks, 0);
++	return 0;
++}
++
++static struct clock_event_device milkymist_clockevent = {
++	.name			= "milkymist-timer0",
++	.features		= CLOCK_EVT_FEAT_PERIODIC |
++				  CLOCK_EVT_FEAT_ONESHOT,
++	.rating			= 200,
++	.set_next_event		= milkymist_set_next_event,
++	.set_state_periodic	= milkymist_set_periodic,
++	.set_state_oneshot	= milkymist_shutdown,
++	.set_state_shutdown	= milkymist_shutdown,
++};
++
++static irqreturn_t milkymist_timer_irq(int irq, void *dev_id)
++{
++	struct clock_event_device *evt = dev_id;
++
++	evt->event_handler(evt);
++	return IRQ_HANDLED;
++}
++
++static u64 milkymist_clocksource_read(struct clocksource *cs)
++{
++	return ioread32be(sysctl_base + TIMER1_COUNTER);
++}
++
++static struct clocksource milkymist_clocksource = {
++	.name	= "milkymist-timer1",
++	.rating	= 200,
++	.read	= milkymist_clocksource_read,
++	.mask	= CLOCKSOURCE_MASK(32),
++	.flags	= CLOCK_SOURCE_IS_CONTINUOUS,
++};
++
++static u64 notrace milkymist_sched_clock_read(void)
++{
++	return ioread32be(sysctl_base + TIMER1_COUNTER);
++}
++
++static int milkymist_power_off(struct sys_off_data *data)
++{
++	iowrite32be(ICAP_POWER_OFF, sysctl_base + SYSCTL_ICAP);
++	return NOTIFY_DONE;
++}
++
++static int milkymist_restart(struct sys_off_data *data)
++{
++	iowrite32be(1, sysctl_base + SYSCTL_SYSTEM_ID);
++	return NOTIFY_DONE;
++}
++
++static int __init milkymist_sysctl_init(struct device_node *np)
++{
++	int irq, ret;
++	u32 freq;
++
++	sysctl_base = of_iomap(np, 0);
++	if (!sysctl_base)
++		return -ENXIO;
++	irq = irq_of_parse_and_map(np, 0);
++	if (!irq)
++		return -EINVAL;
++
++	freq = ioread32be(sysctl_base + SYSCTL_CLK_FREQUENCY);
++	if (!freq)
++		freq = CONFIG_CPU_CLOCK;
++	ticks_per_jiffy = DIV_ROUND_CLOSEST(freq, HZ);
++
++	iowrite32be(0, sysctl_base + TIMER1_CONTROL);
++	iowrite32be(0xffffffff, sysctl_base + TIMER1_COMPARE);
++	iowrite32be(0, sysctl_base + TIMER1_COUNTER);
++	iowrite32be(CTRL_ENABLE | CTRL_AUTORESTART,
++		    sysctl_base + TIMER1_CONTROL);
++	sched_clock_register(milkymist_sched_clock_read, 32, freq);
++	clocksource_register_hz(&milkymist_clocksource, freq);
++
++	milkymist_shutdown(&milkymist_clockevent);
++	ret = request_irq(irq, milkymist_timer_irq, IRQF_TIMER,
++			  "milkymist-timer0", &milkymist_clockevent);
++	if (ret)
++		return ret;
++	milkymist_clockevent.cpumask = cpumask_of(0);
++	milkymist_clockevent.irq = irq;
++	clockevents_config_and_register(&milkymist_clockevent, freq,
++					100, 0x7fffffff);
++	return 0;
++}
++TIMER_OF_DECLARE(milkymist, "milkymist,sysctl", milkymist_sysctl_init);
++
++static int __init milkymist_sys_off_init(void)
++{
++	if (!sysctl_base)
++		return 0;
++	register_sys_off_handler(SYS_OFF_MODE_POWER_OFF, SYS_OFF_PRIO_DEFAULT,
++				 milkymist_power_off, NULL);
++	register_sys_off_handler(SYS_OFF_MODE_RESTART, SYS_OFF_PRIO_DEFAULT,
++				 milkymist_restart, NULL);
++	return 0;
++}
++arch_initcall(milkymist_sys_off_init);
+diff --git a/arch/lm32/kernel/time.c b/arch/lm32/kernel/time.c
+new file mode 100644
+index 000000000..46f0d1c34
+--- /dev/null
++++ b/arch/lm32/kernel/time.c
+@@ -0,0 +1,11 @@
++// SPDX-License-Identifier: GPL-2.0
++#include <linux/clocksource.h>
++#include <linux/init.h>
++#include <linux/of_clk.h>
++#include <linux/time.h>
++
++void __init time_init(void)
++{
++	of_clk_init(NULL);
++	timer_probe();
++}
+diff --git a/arch/lm32/kernel/traps.c b/arch/lm32/kernel/traps.c
+new file mode 100644
+index 000000000..92feb62c6
+--- /dev/null
++++ b/arch/lm32/kernel/traps.c
+@@ -0,0 +1,170 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++/*
++ * (C) Copyright 2007
++ *     Theobroma Systems <www.theobroma-systems.com>
++ *
++ * Exceptions and system calls, called from entry.S with interrupts off.
++ */
++
++#include <linux/entry-common.h>
++#include <linux/init.h>
++#include <linux/kallsyms.h>
++#include <linux/kdebug.h>
++#include <linux/linkage.h>
++#include <linux/ptrace.h>
++#include <linux/sched.h>
++#include <linux/sched/debug.h>
++#include <linux/sched/signal.h>
++#include <linux/sched/task_stack.h>
++#include <linux/signal.h>
++
++#include <asm/syscall.h>
++#include <asm/unistd.h>
++
++extern char exception_vectors[];
++
++asmlinkage void do_exception(struct pt_regs *regs, unsigned long vec);
++asmlinkage void do_syscall(struct pt_regs *regs);
++
++void __init trap_init(void)
++{
++	asm volatile("wcsr	EBA, %0" : : "r" (exception_vectors));
++	/* the breakpoint and watchpoint exceptions have their own base */
++	if (!IS_ENABLED(CONFIG_LM32_HW_JTAG))
++		asm volatile("wcsr	DEBA, %0" : : "r" (exception_vectors));
++}
++
++void show_stack(struct task_struct *task, unsigned long *sp, const char *loglvl)
++{
++	unsigned long *end, *p;
++	int i;
++
++	if (!task)
++		task = current;
++	if (!sp) {
++		if (task == current)
++			asm volatile("mv	%0, sp" : "=r" (sp));
++		else
++			sp = (unsigned long *)task->thread.ksp;
++	}
++
++	if (!try_get_task_stack(task))
++		return;
++
++	end = task_stack_page(task) + THREAD_SIZE;
++	if ((void *)sp < task_stack_page(task) || sp >= end)
++		goto out;
++
++	printk("%sStack from %p:", loglvl, sp);
++	for (i = 0, p = sp; i < 48 && p < end; i++, p++) {
++		if (i % 8 == 0)
++			printk("%s      ", loglvl);
++		pr_cont(" %08lx", *p);
++	}
++	pr_cont("\n");
++
++	/*
++	 * There are no frame pointers: print everything that may be a
++	 * return address.
++	 */
++	printk("%sCall Trace (guessed):\n", loglvl);
++	for (p = sp; p < end; p++)
++		if (__kernel_text_address(*p))
++			printk("%s [<%08lx>] %pS\n", loglvl, *p, (void *)*p);
++out:
++	put_task_stack(task);
++}
++
++static void __noreturn die(const char *str, struct pt_regs *regs)
++{
++	static int die_counter;
++
++	oops_enter();
++	console_verbose();
++	bust_spinlocks(1);
++
++	pr_emerg("Oops: %s [#%d]\n", str, ++die_counter);
++	print_modules();
++	show_regs(regs);
++	show_stack(NULL, (unsigned long *)regs->sp, KERN_EMERG);
++
++	bust_spinlocks(0);
++	add_taint(TAINT_DIE, LOCKDEP_NOW_UNRELIABLE);
++	oops_exit();
++
++	if (in_interrupt())
++		panic("Fatal exception in interrupt");
++	if (panic_on_oops)
++		panic("Fatal exception");
++	make_task_dead(SIGSEGV);
++}
++
++asmlinkage __visible noinstr void do_exception(struct pt_regs *regs,
++					       unsigned long vec)
++{
++	static const struct {
++		const char *name;
++		int sig, code;
++	} exceptions[] = {
++		{ "Jump to the reset vector",	SIGSEGV, SEGV_MAPERR },
++		{ "Breakpoint",			SIGTRAP, TRAP_BRKPT },
++		{ "Instruction bus error",	SIGILL,	 ILL_ILLADR },
++		{ "Watchpoint",			SIGTRAP, TRAP_HWBKPT },
++		{ "Data bus error",		SIGSEGV, SEGV_MAPERR },
++		{ "Divide by zero",		SIGFPE,	 FPE_INTDIV },
++	};
++	irqentry_state_t state;
++
++	if (vec == 1 || vec == 3) {
++		/*
++		 * The debug exceptions save the pc and IE in other places.
++		 * We always return with eret.
++		 */
++		regs->ea = regs->ba;
++		regs->ie = regs->ie & LM32_IE_BIE ? LM32_IE_EIE : 0;
++	}
++
++	state = irqentry_enter(regs);
++	instrumentation_begin();
++
++	if (user_mode(regs)) {
++		local_irq_enable();
++		force_sig_fault(exceptions[vec].sig, exceptions[vec].code,
++				(void __user *)regs->ea);
++		local_irq_disable();
++	} else {
++		die(exceptions[vec].name, regs);
++	}
++
++	instrumentation_end();
++	irqentry_exit(regs, state);
++}
++
++asmlinkage __visible noinstr void do_syscall(struct pt_regs *regs)
++{
++	unsigned long nr = regs->r8;
++
++	if (unlikely(!user_mode(regs))) {
++		irqentry_enter(regs);
++		instrumentation_begin();
++		die("System call from the kernel", regs);
++	}
++
++	regs->ea += 4;			/* continue after the scall */
++	regs->orig_r1 = regs->r1;
++	regs->syscallno = nr;
++	regs->r1 = -ENOSYS;
++
++	nr = syscall_enter_from_user_mode(regs, nr);
++
++	instrumentation_begin();
++	if (likely(nr < NR_syscalls)) {
++		syscall_fn_t fn = sys_call_table[nr];
++
++		regs->r1 = fn(regs->orig_r1, regs->r2, regs->r3,
++			      regs->r4, regs->r5, regs->r6);
++	}
++	instrumentation_end();
++
++	syscall_exit_to_user_mode(regs);
++}
+diff --git a/arch/lm32/kernel/vmlinux.lds.S b/arch/lm32/kernel/vmlinux.lds.S
+new file mode 100644
+index 000000000..b74829352
+--- /dev/null
++++ b/arch/lm32/kernel/vmlinux.lds.S
+@@ -0,0 +1,60 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#include <asm/page.h>
++#include <asm-generic/vmlinux.lds.h>
++#include <asm/cache.h>
++#include <asm/thread_info.h>
++
++OUTPUT_FORMAT("elf32-lm32")
++OUTPUT_ARCH(lm32)
++ENTRY(_start)
++
++jiffies = jiffies_64 + 4;
++
++SECTIONS
++{
++	. = CONFIG_KERNEL_BASE_ADDR;
++
++	_text = .;
++	_stext = .;
++	HEAD_TEXT_SECTION
++	.text : {
++		. = ALIGN(512);
++		*(.exception.text)
++		TEXT_TEXT
++		SCHED_TEXT
++		LOCK_TEXT
++		KPROBES_TEXT
++		IRQENTRY_TEXT
++		SOFTIRQENTRY_TEXT
++		*(.fixup)
++		*(.gnu.warning)
++	}
++	_etext = .;
++
++	_sdata = .;
++	RO_DATA(PAGE_SIZE)
++
++	. = ALIGN(PAGE_SIZE);
++	__init_begin = .;
++	INIT_TEXT_SECTION(PAGE_SIZE)
++	INIT_DATA_SECTION(16)
++	PERCPU_SECTION(L1_CACHE_BYTES)
++	__init_end = .;
++
++	RW_DATA(L1_CACHE_BYTES, PAGE_SIZE, THREAD_SIZE)
++	_edata = .;
++
++	EXCEPTION_TABLE(16)
++
++	BSS_SECTION(4, 4, 4)
++	_end = .;
++
++	ASSERT((exception_vectors & 511) == 0, "exception_vectors is not aligned")
++
++	STABS_DEBUG
++	DWARF_DEBUG
++	MODINFO
++	ELF_DETAILS
++
++	DISCARDS
++}
+diff --git a/arch/lm32/lib/Makefile b/arch/lm32/lib/Makefile
+new file mode 100644
+index 000000000..9d836270f
+--- /dev/null
++++ b/arch/lm32/lib/Makefile
+@@ -0,0 +1,7 @@
++# SPDX-License-Identifier: GPL-2.0
++
++# do not turn the loops of memcpy() and memset() into calls of themselves
++CFLAGS_memcpy.o := -fno-tree-loop-distribute-patterns
++CFLAGS_memset.o := -fno-tree-loop-distribute-patterns
++
++lib-y := arithmetic.o delay.o memcpy.o memset.o
+diff --git a/arch/lm32/lib/arithmetic.c b/arch/lm32/lib/arithmetic.c
+new file mode 100644
+index 000000000..dfc2aa6fc
+--- /dev/null
++++ b/arch/lm32/lib/arithmetic.c
+@@ -0,0 +1,30 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * The functions of libgcc for signed division.  The CPU can only divide
++ * unsigned numbers; the kernel needs one with the divider anyway.
++ */
++
++#include <linux/export.h>
++
++int __divsi3(int a, int b);
++int __modsi3(int a, int b);
++
++int __divsi3(int a, int b)
++{
++	unsigned int ua = a < 0 ? -(unsigned int)a : a;
++	unsigned int ub = b < 0 ? -(unsigned int)b : b;
++	unsigned int res = ua / ub;
++
++	return (a ^ b) < 0 ? -res : res;
++}
++EXPORT_SYMBOL(__divsi3);
++
++int __modsi3(int a, int b)
++{
++	unsigned int ua = a < 0 ? -(unsigned int)a : a;
++	unsigned int ub = b < 0 ? -(unsigned int)b : b;
++	unsigned int res = ua % ub;
++
++	return a < 0 ? -res : res;
++}
++EXPORT_SYMBOL(__modsi3);
+diff --git a/arch/lm32/lib/delay.c b/arch/lm32/lib/delay.c
+new file mode 100644
+index 000000000..530c26287
+--- /dev/null
++++ b/arch/lm32/lib/delay.c
+@@ -0,0 +1,39 @@
++// SPDX-License-Identifier: GPL-2.0
++#include <linux/delay.h>
++#include <linux/export.h>
++#include <linux/param.h>
++
++#include <asm/processor.h>
++
++void __delay(unsigned long loops)
++{
++	asm volatile(
++		"1:	be	%0, r0, 2f\n"
++		"	addi	%0, %0, -1\n"
++		"	bi	1b\n"
++		"2:\n"
++		: "+r" (loops));
++}
++EXPORT_SYMBOL(__delay);
++
++/* xloops is the delay in units of 2^-32 seconds */
++void __const_udelay(unsigned long xloops)
++{
++	unsigned long long loops;
++
++	loops = (unsigned long long)xloops * loops_per_jiffy * HZ;
++	__delay((loops >> 32) + 1);
++}
++EXPORT_SYMBOL(__const_udelay);
++
++void __udelay(unsigned long usecs)
++{
++	__const_udelay(usecs * UDELAY_CONST_MULT);
++}
++EXPORT_SYMBOL(__udelay);
++
++void __ndelay(unsigned long nsecs)
++{
++	__const_udelay(nsecs * NDELAY_CONST_MULT);
++}
++EXPORT_SYMBOL(__ndelay);
+diff --git a/arch/lm32/lib/memcpy.c b/arch/lm32/lib/memcpy.c
+new file mode 100644
+index 000000000..1948e0002
+--- /dev/null
++++ b/arch/lm32/lib/memcpy.c
+@@ -0,0 +1,49 @@
++// SPDX-License-Identifier: GPL-2.0
++#include <linux/export.h>
++#include <linux/string.h>
++
++void *memcpy(void *to, const void *from, size_t n)
++{
++	unsigned char *c_to = to;
++	const unsigned char *c_from = from;
++
++	if (n >= 16 && !(((unsigned long)to ^ (unsigned long)from) & 3)) {
++		unsigned long *l_to;
++		const unsigned long *l_from;
++
++		while ((unsigned long)c_to & 3) {
++			*c_to++ = *c_from++;
++			n--;
++		}
++
++		l_to = (unsigned long *)c_to;
++		l_from = (const unsigned long *)c_from;
++
++		while (n >= 8 * 4) {
++			l_to[0] = l_from[0];
++			l_to[1] = l_from[1];
++			l_to[2] = l_from[2];
++			l_to[3] = l_from[3];
++			l_to[4] = l_from[4];
++			l_to[5] = l_from[5];
++			l_to[6] = l_from[6];
++			l_to[7] = l_from[7];
++			l_to += 8;
++			l_from += 8;
++			n -= 8 * 4;
++		}
++		while (n >= 4) {
++			*l_to++ = *l_from++;
++			n -= 4;
++		}
++
++		c_to = (unsigned char *)l_to;
++		c_from = (const unsigned char *)l_from;
++	}
++
++	while (n--)
++		*c_to++ = *c_from++;
++
++	return to;
++}
++EXPORT_SYMBOL(memcpy);
+diff --git a/arch/lm32/lib/memset.c b/arch/lm32/lib/memset.c
+new file mode 100644
+index 000000000..2c6c93f2f
+--- /dev/null
++++ b/arch/lm32/lib/memset.c
+@@ -0,0 +1,35 @@
++// SPDX-License-Identifier: GPL-2.0
++#include <linux/export.h>
++#include <linux/string.h>
++
++void *memset(void *s, int c, size_t n)
++{
++	unsigned char *cs = s;
++
++	if (n >= 16) {
++		unsigned long *ls;
++		unsigned long l = (c & 0xff) * 0x01010101UL;
++
++		while ((unsigned long)cs & 3) {
++			*cs++ = c;
++			n--;
++		}
++
++		ls = (unsigned long *)cs;
++		while (n >= 16) {
++			ls[0] = l;
++			ls[1] = l;
++			ls[2] = l;
++			ls[3] = l;
++			ls += 4;
++			n -= 16;
++		}
++		cs = (unsigned char *)ls;
++	}
++
++	while (n--)
++		*cs++ = c;
++
++	return s;
++}
++EXPORT_SYMBOL(memset);
+diff --git a/arch/lm32/mm/Makefile b/arch/lm32/mm/Makefile
+new file mode 100644
+index 000000000..082e39739
+--- /dev/null
++++ b/arch/lm32/mm/Makefile
+@@ -0,0 +1,2 @@
++# SPDX-License-Identifier: GPL-2.0
++obj-y := init.o
+diff --git a/arch/lm32/mm/init.c b/arch/lm32/mm/init.c
+new file mode 100644
+index 000000000..7d013f92c
+--- /dev/null
++++ b/arch/lm32/mm/init.c
+@@ -0,0 +1,23 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++/*
++ * (C) Copyright 2007
++ *     Theobroma Systems <www.theobroma-systems.com>
++ */
++
++#include <linux/init.h>
++#include <linux/memblock.h>
++#include <linux/mm.h>
++
++unsigned long empty_zero_page[PAGE_SIZE / sizeof(unsigned long)] __page_aligned_bss;
++EXPORT_SYMBOL(empty_zero_page);
++
++void __init paging_init(void);
++
++void __init paging_init(void)
++{
++	unsigned long max_zone_pfn[MAX_NR_ZONES] = { 0 };
++
++	high_memory = (void *)memory_end;
++	max_zone_pfn[ZONE_NORMAL] = max_low_pfn;
++	free_area_init(max_zone_pfn);
++}
+diff --git a/drivers/tty/serial/Kconfig b/drivers/tty/serial/Kconfig
+index b75c7b915..0b689f3f3 100644
+--- a/drivers/tty/serial/Kconfig
++++ b/drivers/tty/serial/Kconfig
+@@ -1513,6 +1513,26 @@ config SERIAL_MILBEAUT_USIO_CONSOLE
+ 	  receives all kernel messages and warnings and which allows logins in
+ 	  single user mode).
+ 
++config SERIAL_MILKYMIST
++	bool "Milkymist UART support"
++	depends on LM32
++	select SERIAL_CORE
++	help
++	  The UART of the Milkymist SoC, also in the QEMU "milkymist" machine.
++
++config SERIAL_MILKYMIST_NR_UARTS
++	int "Maximum number of Milkymist serial ports"
++	depends on SERIAL_MILKYMIST
++	default "1"
++
++config SERIAL_MILKYMIST_CONSOLE
++	bool "Milkymist UART console support"
++	depends on SERIAL_MILKYMIST
++	select SERIAL_CORE_CONSOLE
++	select SERIAL_EARLYCON
++	help
++	  Allow to use the Milkymist UART as system console (ttyS0).
++
+ config SERIAL_LITEUART
+ 	tristate "LiteUART serial port support"
+ 	depends on HAS_IOMEM
+diff --git a/drivers/tty/serial/Makefile b/drivers/tty/serial/Makefile
+index a2ccbc508..000ffc10b 100644
+--- a/drivers/tty/serial/Makefile
++++ b/drivers/tty/serial/Makefile
+@@ -47,6 +47,7 @@ obj-$(CONFIG_SERIAL_IMX_EARLYCON)	+= imx_earlycon.o
+ obj-$(CONFIG_SERIAL_IP22_ZILOG)		+= ip22zilog.o
+ obj-$(CONFIG_SERIAL_JSM)		+= jsm/
+ obj-$(CONFIG_SERIAL_LANTIQ)		+= lantiq.o
++obj-$(CONFIG_SERIAL_MILKYMIST)		+= milkymist_uart.o
+ obj-$(CONFIG_SERIAL_LITEUART)		+= liteuart.o
+ obj-$(CONFIG_SERIAL_HS_LPC32XX)		+= lpc32xx_hs.o
+ obj-$(CONFIG_SERIAL_MAX3100)		+= max3100.o
+diff --git a/drivers/tty/serial/liteuart.c b/drivers/tty/serial/liteuart.c
+index 6429e8f11..b26c285a4 100644
+--- a/drivers/tty/serial/liteuart.c
++++ b/drivers/tty/serial/liteuart.c
+@@ -408,11 +408,23 @@ static int liteuart_console_setup(struct console *co, char *options)
+ 	return uart_set_options(port, co, baud, parity, bits, flow);
+ }
+ 
++/* accept console=ttyLXU0, the name of the tty, besides console=liteuart0 */
++static int liteuart_console_match(struct console *co, char *name, int idx,
++				  char *options)
++{
++	if (strcmp(name, "ttyLXU") != 0)
++		return -ENODEV;
++
++	co->index = idx;
++	return liteuart_console_setup(co, options);
++}
++
+ static struct console liteuart_console = {
+ 	.name = KBUILD_MODNAME,
+ 	.write = liteuart_console_write,
+ 	.device = uart_console_device,
+ 	.setup = liteuart_console_setup,
++	.match = liteuart_console_match,
+ 	.flags = CON_PRINTBUFFER,
+ 	.index = -1,
+ 	.data = &liteuart_driver,
+diff --git a/drivers/tty/serial/milkymist_uart.c b/drivers/tty/serial/milkymist_uart.c
+new file mode 100644
+index 000000000..fb0625ffd
+--- /dev/null
++++ b/drivers/tty/serial/milkymist_uart.c
+@@ -0,0 +1,419 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++/*
++ * Milkymist UART driver
++ *
++ * Copyright (C) 2011 Michael Walle <michael@walle.cc>
++ * Copyright (C) 2009 Sebastien Bourdeauducq, Takeshi Matsuya
++ * Copyright (C) 2006 Peter Korsgaard <jacmet@sunsite.dk>
++ * Copyright (C) 2007 Secret Lab Technologies Ltd.
++ *
++ * based on uartlite.c
++ */
++
++#include <linux/console.h>
++#include <linux/init.h>
++#include <linux/interrupt.h>
++#include <linux/io.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/serial.h>
++#include <linux/serial_core.h>
++#include <linux/tty.h>
++#include <linux/tty_flip.h>
++
++#define MILKYMIST_UART_MINOR	64
++#define MILKYMIST_NR_UARTS	CONFIG_SERIAL_MILKYMIST_NR_UARTS
++
++#define UART_RXTX		0x00
++#define UART_DIV		0x04
++#define UART_STAT		0x08
++#define UART_CTRL		0x0c
++
++#define UART_STAT_THRE		BIT(0)
++#define UART_STAT_RX_EVT	BIT(1)
++#define UART_STAT_TX_EVT	BIT(2)
++
++#define UART_CTRL_RX_INT	BIT(0)
++#define UART_CTRL_TX_INT	BIT(1)
++
++static struct uart_port milkymist_uart_ports[MILKYMIST_NR_UARTS];
++
++static u32 milkymist_uart_read(struct uart_port *port, unsigned int reg)
++{
++	return ioread32be(port->membase + reg);
++}
++
++static void milkymist_uart_write(struct uart_port *port, unsigned int reg,
++				 u32 val)
++{
++	iowrite32be(val, port->membase + reg);
++}
++
++/*
++ * There is no FIFO: send one character, the next one follows from the
++ * interrupt when it is out.
++ */
++static void milkymist_uart_tx_char(struct uart_port *port)
++{
++	u8 ch;
++
++	uart_port_tx_limited(port, ch, 1,
++			     milkymist_uart_read(port, UART_STAT) & UART_STAT_THRE,
++			     milkymist_uart_write(port, UART_RXTX, ch),
++			     ({}));
++}
++
++static void milkymist_uart_rx_char(struct uart_port *port)
++{
++	u8 ch = milkymist_uart_read(port, UART_RXTX);
++
++	port->icount.rx++;
++	if (!uart_prepare_sysrq_char(port, ch))
++		uart_insert_char(port, 0, 0, ch, TTY_NORMAL);
++}
++
++static irqreturn_t milkymist_uart_isr(int irq, void *data)
++{
++	struct uart_port *port = data;
++	u32 stat;
++
++	uart_port_lock(port);
++
++	stat = milkymist_uart_read(port, UART_STAT) &
++	       (UART_STAT_RX_EVT | UART_STAT_TX_EVT);
++
++	/* the receiver may overwrite the character once RX_EVT is cleared */
++	if (stat & UART_STAT_RX_EVT)
++		milkymist_uart_rx_char(port);
++	milkymist_uart_write(port, UART_STAT, stat);
++	if (stat & UART_STAT_TX_EVT)
++		milkymist_uart_tx_char(port);
++
++	uart_unlock_and_check_sysrq(port);
++
++	if (stat & UART_STAT_RX_EVT)
++		tty_flip_buffer_push(&port->state->port);
++
++	return IRQ_RETVAL(stat);
++}
++
++static void milkymist_uart_start_tx(struct uart_port *port)
++{
++	/* does nothing while a character is still being sent */
++	milkymist_uart_tx_char(port);
++}
++
++static unsigned int milkymist_uart_tx_empty(struct uart_port *port)
++{
++	return milkymist_uart_read(port, UART_STAT) & UART_STAT_THRE ?
++	       TIOCSER_TEMT : 0;
++}
++
++static void milkymist_uart_set_mctrl(struct uart_port *port, unsigned int mctrl)
++{
++}
++
++static unsigned int milkymist_uart_get_mctrl(struct uart_port *port)
++{
++	return TIOCM_CTS | TIOCM_DSR | TIOCM_CAR;
++}
++
++static void milkymist_uart_stop_tx(struct uart_port *port)
++{
++}
++
++static void milkymist_uart_stop_rx(struct uart_port *port)
++{
++	milkymist_uart_write(port, UART_CTRL,
++			     milkymist_uart_read(port, UART_CTRL) &
++			     ~UART_CTRL_RX_INT);
++}
++
++static int milkymist_uart_startup(struct uart_port *port)
++{
++	int ret;
++
++	ret = request_irq(port->irq, milkymist_uart_isr, 0, "milkymist_uart",
++			  port);
++	if (ret)
++		return ret;
++
++	/* ack events */
++	milkymist_uart_write(port, UART_STAT,
++			     UART_STAT_TX_EVT | UART_STAT_RX_EVT);
++	milkymist_uart_write(port, UART_CTRL,
++			     UART_CTRL_RX_INT | UART_CTRL_TX_INT);
++	return 0;
++}
++
++static void milkymist_uart_shutdown(struct uart_port *port)
++{
++	milkymist_uart_write(port, UART_CTRL, 0);
++	free_irq(port->irq, port);
++}
++
++static void milkymist_uart_set_termios(struct uart_port *port,
++				       struct ktermios *termios,
++				       const struct ktermios *old)
++{
++	unsigned int baud, quot;
++	unsigned long flags;
++
++	/* 8N1 only */
++	termios->c_cflag &= ~(CSIZE | CSTOPB | PARENB | CRTSCTS | CMSPAR);
++	termios->c_cflag |= CS8;
++
++	baud = uart_get_baud_rate(port, termios, old, 0, port->uartclk / 16);
++	quot = uart_get_divisor(port, baud);
++
++	uart_port_lock_irqsave(port, &flags);
++	uart_update_timeout(port, termios->c_cflag, baud);
++	milkymist_uart_write(port, UART_DIV, quot);
++	uart_port_unlock_irqrestore(port, flags);
++}
++
++static const char *milkymist_uart_type(struct uart_port *port)
++{
++	return "Milkymist UART";
++}
++
++static void milkymist_uart_config_port(struct uart_port *port, int flags)
++{
++	port->type = PORT_GENERIC;
++}
++
++static int milkymist_uart_verify_port(struct uart_port *port,
++				      struct serial_struct *ser)
++{
++	if (ser->type != PORT_UNKNOWN && ser->type != PORT_GENERIC)
++		return -EINVAL;
++	return 0;
++}
++
++static const struct uart_ops milkymist_uart_ops = {
++	.tx_empty	= milkymist_uart_tx_empty,
++	.set_mctrl	= milkymist_uart_set_mctrl,
++	.get_mctrl	= milkymist_uart_get_mctrl,
++	.stop_tx	= milkymist_uart_stop_tx,
++	.start_tx	= milkymist_uart_start_tx,
++	.stop_rx	= milkymist_uart_stop_rx,
++	.startup	= milkymist_uart_startup,
++	.shutdown	= milkymist_uart_shutdown,
++	.set_termios	= milkymist_uart_set_termios,
++	.type		= milkymist_uart_type,
++	.config_port	= milkymist_uart_config_port,
++	.verify_port	= milkymist_uart_verify_port,
++};
++
++static struct uart_driver milkymist_uart_driver;
++
++#ifdef CONFIG_SERIAL_MILKYMIST_CONSOLE
++static void milkymist_uart_wait_tx(struct uart_port *port)
++{
++	int i;
++
++	for (i = 0; i < 100000; i++) {
++		if (milkymist_uart_read(port, UART_STAT) & UART_STAT_THRE)
++			break;
++		cpu_relax();
++	}
++}
++
++static void milkymist_uart_console_putchar(struct uart_port *port,
++					   unsigned char ch)
++{
++	milkymist_uart_wait_tx(port);
++	milkymist_uart_write(port, UART_RXTX, ch);
++}
++
++static void milkymist_uart_console_write(struct console *co, const char *s,
++					 unsigned int count)
++{
++	struct uart_port *port = &milkymist_uart_ports[co->index];
++	unsigned long flags;
++	int locked = 1;
++
++	if (oops_in_progress)
++		locked = uart_port_trylock_irqsave(port, &flags);
++	else
++		uart_port_lock_irqsave(port, &flags);
++
++	uart_console_write(port, s, count, milkymist_uart_console_putchar);
++	milkymist_uart_wait_tx(port);
++
++	/*
++	 * TX_EVT is left pending: a character from the tty may have been on
++	 * its way, whose interrupt has to send the next one.
++	 */
++
++	if (locked)
++		uart_port_unlock_irqrestore(port, flags);
++}
++
++static int milkymist_uart_console_setup(struct console *co, char *options)
++{
++	struct uart_port *port;
++	int baud = 115200;
++	int bits = 8;
++	int parity = 'n';
++	int flow = 'n';
++
++	if (co->index < 0 || co->index >= MILKYMIST_NR_UARTS)
++		return -EINVAL;
++
++	port = &milkymist_uart_ports[co->index];
++	if (!port->membase)
++		return -ENODEV;
++
++	if (options)
++		uart_parse_options(options, &baud, &parity, &bits, &flow);
++
++	return uart_set_options(port, co, baud, parity, bits, flow);
++}
++
++static struct console milkymist_uart_console = {
++	.name	= "ttyS",
++	.write	= milkymist_uart_console_write,
++	.device	= uart_console_device,
++	.setup	= milkymist_uart_console_setup,
++	.flags	= CON_PRINTBUFFER,
++	.index	= -1,
++	.data	= &milkymist_uart_driver,
++};
++#define MILKYMIST_UART_CONSOLE	(&milkymist_uart_console)
++
++static void milkymist_uart_early_write(struct console *co, const char *s,
++				       unsigned int count)
++{
++	struct earlycon_device *dev = co->data;
++
++	uart_console_write(&dev->port, s, count,
++			   milkymist_uart_console_putchar);
++}
++
++static int __init milkymist_uart_early_setup(struct earlycon_device *dev,
++					     const char *options)
++{
++	if (!dev->port.membase)
++		return -ENODEV;
++
++	/* the boot loader has set the baud rate */
++	dev->con->write = milkymist_uart_early_write;
++	return 0;
++}
++OF_EARLYCON_DECLARE(milkymist, "milkymist,uart", milkymist_uart_early_setup);
++#else
++#define MILKYMIST_UART_CONSOLE	NULL
++#endif
++
++static struct uart_driver milkymist_uart_driver = {
++	.owner		= THIS_MODULE,
++	.driver_name	= "milkymist_uart",
++	.dev_name	= "ttyS",
++	.major		= TTY_MAJOR,
++	.minor		= MILKYMIST_UART_MINOR,
++	.nr		= MILKYMIST_NR_UARTS,
++	.cons		= MILKYMIST_UART_CONSOLE,
++};
++
++static int milkymist_uart_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct uart_port *port;
++	struct resource *res;
++	void __iomem *base;
++	int id, irq, ret;
++	u32 clk;
++
++	id = of_alias_get_id(dev->of_node, "serial");
++	if (id < 0)
++		id = 0;
++	if (id >= MILKYMIST_NR_UARTS)
++		return dev_err_probe(dev, -EINVAL, "serial%d too large\n", id);
++
++	port = &milkymist_uart_ports[id];
++	if (port->membase)
++		return dev_err_probe(dev, -EBUSY, "serial%d in use\n", id);
++
++	if (of_property_read_u32(dev->of_node, "clock-frequency", &clk))
++		return dev_err_probe(dev, -EINVAL, "no clock-frequency\n");
++
++	irq = platform_get_irq(pdev, 0);
++	if (irq < 0)
++		return irq;
++
++	base = devm_platform_get_and_ioremap_resource(pdev, 0, &res);
++	if (IS_ERR(base))
++		return PTR_ERR(base);
++
++	port->line = id;
++	port->regshift = 2;
++	port->iotype = UPIO_MEM32BE;
++	port->mapbase = res->start;
++	port->membase = base;
++	port->flags = UPF_BOOT_AUTOCONF;
++	port->irq = irq;
++	port->fifosize = 1;
++	port->ops = &milkymist_uart_ops;
++	port->uartclk = clk;
++	port->dev = dev;
++	port->has_sysrq = IS_ENABLED(CONFIG_SERIAL_MILKYMIST_CONSOLE);
++	spin_lock_init(&port->lock);
++
++	platform_set_drvdata(pdev, port);
++
++	ret = uart_add_one_port(&milkymist_uart_driver, port);
++	if (ret)
++		port->membase = NULL;
++	return ret;
++}
++
++static void milkymist_uart_remove(struct platform_device *pdev)
++{
++	struct uart_port *port = platform_get_drvdata(pdev);
++
++	uart_remove_one_port(&milkymist_uart_driver, port);
++	port->membase = NULL;
++}
++
++static const struct of_device_id milkymist_uart_match[] = {
++	{ .compatible = "milkymist,uart", },
++	{},
++};
++MODULE_DEVICE_TABLE(of, milkymist_uart_match);
++
++static struct platform_driver milkymist_uart_platform_driver = {
++	.driver = {
++		.name = "milkymist_uart",
++		.of_match_table = milkymist_uart_match,
++	},
++	.probe	= milkymist_uart_probe,
++	.remove	= milkymist_uart_remove,
++};
++
++static int __init milkymist_uart_init(void)
++{
++	int ret;
++
++	ret = uart_register_driver(&milkymist_uart_driver);
++	if (ret)
++		return ret;
++
++	ret = platform_driver_register(&milkymist_uart_platform_driver);
++	if (ret)
++		uart_unregister_driver(&milkymist_uart_driver);
++	return ret;
++}
++module_init(milkymist_uart_init);
++
++static void __exit milkymist_uart_exit(void)
++{
++	platform_driver_unregister(&milkymist_uart_platform_driver);
++	uart_unregister_driver(&milkymist_uart_driver);
++}
++module_exit(milkymist_uart_exit);
++
++MODULE_AUTHOR("Milkymist Project");
++MODULE_DESCRIPTION("Milkymist UART driver");
++MODULE_LICENSE("GPL");
