@@ -70203,18 +70203,19 @@ index f19369687..242a41de6 100755
  #   loongarch     4
  #   mips         2/4    MicroMIPS is 2-byte aligned
  #   parisc        4
-@@ -71,6 +72,10 @@ case $SRCARCH in
+@@ -71,6 +72,11 @@ case $SRCARCH in
  		ALIGN=2
  		;;
  
 +	ia64)
 +		ALIGN=16
 +		BCJ=--ia64
++		;;
 +
  	loongarch)
  		ALIGN=4
  		;;
-@@ -145,6 +150,7 @@ case $ALIGN in
+@@ -145,6 +151,7 @@ case $ALIGN in
  	1)  LZMA2OPTS= ;;
  	2)  LZMA2OPTS=lp=1 ;;
  	4)  LZMA2OPTS=lp=2,lc=2 ;;
