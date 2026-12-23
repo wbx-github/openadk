@@ -20,7 +20,7 @@ config ADK_TARGET_VINTUX_KERNEL_GIT_REPO
 config ADK_TARGET_VINTUX_KERNEL_GIT
 	string "git version"
 	depends on ADK_TARGET_VINTUX_KERNEL_VERSION_GIT
-	default "9c034f44c5049eec223c988147df22d18c980540"
+	default "35e8095bf8b1bf0d3cbd85c9aefdf07de172c61d"
 	help
 	  Commit id, tag or branch to use. Use a commit id for
 	  reproducible builds, a downloaded branch is not updated.
