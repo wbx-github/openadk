@@ -250,6 +250,7 @@ createinitramfs: ${STAGING_TARGET_DIR}/${INITRAMFS}_list
 		echo 'CONFIG_ACPI_TABLE_OVERRIDE_VIA_BUILTIN_INITRD=n'; \
 		echo 'CONFIG_XZ_DEC_X86=n'; \
 		echo 'CONFIG_XZ_DEC_POWERPC=n'; \
+		echo 'CONFIG_XZ_DEC_IA64=n'; \
 		echo 'CONFIG_XZ_DEC_ARM=n'; \
 		echo 'CONFIG_XZ_DEC_ARMTHUMB=n'; \
 		echo 'CONFIG_XZ_DEC_ARM64=n'; \
