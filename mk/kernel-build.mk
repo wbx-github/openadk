@@ -78,6 +78,11 @@ endif
 $(LINUX_DIR)/.config: $(LINUX_DIR)/.prepared
 	$(START_TRACE) "target/$(ADK_TARGET_ARCH)-kernel-configure.. "
 	echo "-${KERNEL_RELEASE}" >${LINUX_DIR}/localversion
+	# files for ADK_LINUX_KERNEL_EXTRA_FIRMWARE
+	if [ -d $(ADK_TOPDIR)/target/$(ADK_TARGET_ARCH)/firmware ]; then \
+		mkdir -p $(LINUX_DIR)/firmware; \
+		$(CP) $(ADK_TOPDIR)/target/$(ADK_TARGET_ARCH)/firmware/* $(LINUX_DIR)/firmware/; \
+	fi
 ifeq ($(ADK_TARGET_$(KERNEL_OS)_KERNEL_USE_DEFCONFIG),y)
 	${KERNEL_MAKE} $(ADK_TARGET_$(KERNEL_OS)_KERNEL_DEFCONFIG) $(MAKE_TRACE)
 else ifeq ($(ADK_TARGET_$(KERNEL_OS)_KERNEL_USE_CUSTOMCONFIG),y)
