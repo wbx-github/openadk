@@ -15,10 +15,10 @@ index 000000000..3a220c2d3
 +subdir- += boot
 diff --git a/arch/cris/Kconfig b/arch/cris/Kconfig
 new file mode 100644
-index 000000000..0dc1ff7a5
+index 000000000..e658b925f
 --- /dev/null
 +++ b/arch/cris/Kconfig
-@@ -0,0 +1,430 @@
+@@ -0,0 +1,432 @@
 +# SPDX-License-Identifier: GPL-2.0
 +config CRIS
 +	def_bool y
@@ -40,6 +40,8 @@ index 000000000..0dc1ff7a5
 +	select HAVE_DEBUG_BUGVERBOSE if ETRAX_ARCH_V32
 +	select HAVE_EFFICIENT_UNALIGNED_ACCESS
 +	select HAVE_EXIT_THREAD if ETRAX_ARCH_V32
++	select HAVE_KERNEL_GZIP
++	select HAVE_KERNEL_XZ
 +	select HAVE_NMI
 +	select HAVE_PAGE_SIZE_8KB
 +	select HAVE_UID16
@@ -220,7 +222,7 @@ index 000000000..0dc1ff7a5
 +	select MTD_CFI
 +	select MTD_CFI_AMDSTD
 +	select MTD_JEDECPROBE if ETRAX_ARCH_V32
-+	select MTD_BLOCK
++	select MTD_BLOCK if BLOCK
 +	select MTD_COMPLEX_MAPPINGS
 +	help
 +	  This option enables MTD mapping of flash devices.  Needed to use
@@ -11416,7 +11418,7 @@ index 000000000..73d91b2bb
 +endif
 diff --git a/arch/cris/arch-v32/drivers/Kconfig b/arch/cris/arch-v32/drivers/Kconfig
 new file mode 100644
-index 000000000..469384ced
+index 000000000..f87382366
 --- /dev/null
 +++ b/arch/cris/arch-v32/drivers/Kconfig
 @@ -0,0 +1,108 @@
@@ -11473,7 +11475,7 @@ index 000000000..469384ced
 +	select MTD_CFI
 +	select MTD_CFI_AMDSTD
 +	select MTD_JEDECPROBE
-+	select MTD_BLOCK
++	select MTD_BLOCK if BLOCK
 +	select MTD_COMPLEX_MAPPINGS
 +	select MTD_MTDRAM
 +	help
@@ -19877,10 +19879,10 @@ index 000000000..171a0853c
 +zImage
 diff --git a/arch/cris/boot/Makefile b/arch/cris/boot/Makefile
 new file mode 100644
-index 000000000..1dbba6c5f
+index 000000000..c0a1736ac
 --- /dev/null
 +++ b/arch/cris/boot/Makefile
-@@ -0,0 +1,35 @@
+@@ -0,0 +1,40 @@
 +# SPDX-License-Identifier: GPL-2.0
 +#
 +# arch/cris/boot/Makefile
@@ -19907,21 +19909,26 @@ index 000000000..1dbba6c5f
 +
 +# The Image is unpacked to 0x40004000 and must not run into the decompressor,
 +# which is linked to 0x40700000.
++# The decompressor runs at 0x40700000. The Axis NAND boot loader puts the zImage
++# at 0x40440000, there the unpacked kernel has to end before that.
++max-size-y := 7323648
++max-size-$(CONFIG_ETRAX_NANDBOOT) := 4440064
++
 +check_size = $(shell stat -c %s $(obj)/Image)
 +
 +$(obj)/zImage:  $(obj)/compressed/vmlinux
-+	@if [ $(check_size) -gt 7323648 ]; then \
-+		echo >&2 "Image is $(check_size) bytes, zImage can only unpack 7323648 bytes"; \
++	@if [ $(check_size) -gt $(max-size-y) ]; then \
++		echo >&2 "Image is $(check_size) bytes, zImage can only unpack $(max-size-y) bytes"; \
 +		exit 1; \
 +	fi
 +	@cp $< $@
 +	@echo '  Kernel: $@ is ready'
 diff --git a/arch/cris/boot/compressed/Makefile b/arch/cris/boot/compressed/Makefile
 new file mode 100644
-index 000000000..fb9eaae01
+index 000000000..8954a3b94
 --- /dev/null
 +++ b/arch/cris/boot/compressed/Makefile
-@@ -0,0 +1,35 @@
+@@ -0,0 +1,42 @@
 +# SPDX-License-Identifier: GPL-2.0
 +#
 +# arch/cris/boot/compressed/Makefile
@@ -19932,6 +19939,7 @@ index 000000000..fb9eaae01
 +
 +# keep gcc from turning memset() and memcpy() into calls to themselves
 +CFLAGS_misc.o += -fno-tree-loop-distribute-patterns
++CFLAGS_misc.o += $(if $(CONFIG_KERNEL_XZ),-fno-builtin)
 +
 +ldflags-y += -T $(src)/decompress_$(arch-y).lds
 +
@@ -19940,10 +19948,13 @@ index 000000000..fb9eaae01
 +OBJECTS= $(OBJECTS-y) $(obj)/misc.o
 +OBJCOPYFLAGS = -O binary --remove-section=.bss
 +
-+quiet_cmd_image = BUILD   $@
-+cmd_image = cat $(obj)/decompress.bin $(obj)/piggy.gz > $@
++suffix-$(CONFIG_KERNEL_GZIP) := gz
++suffix-$(CONFIG_KERNEL_XZ) := xz
 +
-+targets := vmlinux piggy.gz decompress.o decompress.bin \
++quiet_cmd_image = BUILD   $@
++cmd_image = cat $(obj)/decompress.bin $(obj)/piggy.$(suffix-y) > $@
++
++targets := vmlinux piggy.gz piggy.xz decompress.o decompress.bin \
 +	head_v10.o head_v32.o misc.o
 +
 +$(obj)/decompress.o: $(OBJECTS) FORCE
@@ -19952,11 +19963,14 @@ index 000000000..fb9eaae01
 +$(obj)/decompress.bin: $(obj)/decompress.o FORCE
 +	$(call if_changed,objcopy)
 +
-+$(obj)/vmlinux: $(obj)/piggy.gz $(obj)/decompress.bin FORCE
++$(obj)/vmlinux: $(obj)/piggy.$(suffix-y) $(obj)/decompress.bin FORCE
 +	$(call if_changed,image)
 +
 +$(obj)/piggy.gz: $(obj)/../Image FORCE
 +	$(call if_changed,gzip)
++
++$(obj)/piggy.xz: $(obj)/../Image FORCE
++	$(call if_changed,xzkern)
 diff --git a/arch/cris/boot/compressed/README b/arch/cris/boot/compressed/README
 new file mode 100644
 index 000000000..182c5d757
@@ -20336,10 +20350,10 @@ index 000000000..982720caa
 +#include "../../arch-v32/mach-fs/hw_settings.S"
 diff --git a/arch/cris/boot/compressed/misc.c b/arch/cris/boot/compressed/misc.c
 new file mode 100644
-index 000000000..90d8e6c3e
+index 000000000..ab3bb3a25
 --- /dev/null
 +++ b/arch/cris/boot/compressed/misc.c
-@@ -0,0 +1,367 @@
+@@ -0,0 +1,419 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * misc.c
@@ -20388,17 +20402,21 @@ index 000000000..90d8e6c3e
 +typedef unsigned short ush;
 +typedef unsigned long  ulg;
 +
++static uch *inbuf;	     /* input buffer */
++
++#ifdef CONFIG_KERNEL_GZIP
 +#define WSIZE 0x8000		/* Window size must be at least 32k, */
 +				/* and a power of two */
 +
-+static uch *inbuf;	     /* input buffer */
 +static uch window[WSIZE];    /* Sliding window buffer */
++#endif
 +
 +unsigned inptr = 0;	/* index of next byte to be processed in inbuf
 +			 * After decompression it will contain the
 +			 * compressed size, and head.S will read it.
 +			 */
 +
++#ifdef CONFIG_KERNEL_GZIP
 +static unsigned outcnt = 0;  /* bytes in output buffer */
 +
 +/* gzip flag byte */
@@ -20445,14 +20463,18 @@ index 000000000..90d8e6c3e
 +#endif
 +
 +static void flush_window(void);
++#endif /* CONFIG_KERNEL_GZIP */
++
 +static void error(char *m);
 +static void aputs(const char *s);
 +
 +extern char *input_data;  /* lives in head.S */
 +
++#ifdef CONFIG_KERNEL_GZIP
 +static long bytes_out;
-+static uch *output_data;
 +static unsigned long output_ptr;
++#endif
++static uch *output_data;
 +
 +/* the "heap" is put directly after the BSS ends, at end */
 +
@@ -20460,7 +20482,32 @@ index 000000000..90d8e6c3e
 +static long free_mem_ptr = (long)&_end;
 +static long free_mem_end_ptr;
 +
++#ifdef CONFIG_KERNEL_XZ
++void *memmove(void *dest, const void *src, size_t size);
++
++/* xz shifts 64 bit values, and libgcc is not linked in here. */
++unsigned long long __ashldi3(unsigned long long u, int b);
++unsigned long long __ashldi3(unsigned long long u, int b)
++{
++	unsigned long lo = u, hi = u >> 32;
++	union { unsigned long w[2]; unsigned long long ll; } r;
++
++	if (b >= 32) {
++		r.w[0] = 0;
++		r.w[1] = lo << (b - 32);
++	} else if (b) {
++		r.w[0] = lo << b;
++		r.w[1] = (hi << b) | (lo >> (32 - b));
++	} else {
++		return u;
++	}
++	return r.ll;
++}
++
++#include "../../../../../lib/decompress_unxz.c"
++#else
 +#include "../../../../../lib/inflate.c"
++#endif
 +
 +/* decompressor info and error messages to serial console */
 +
@@ -20531,6 +20578,7 @@ index 000000000..90d8e6c3e
 +	return __dest;
 +}
 +
++#ifdef CONFIG_KERNEL_GZIP
 +/* ===========================================================================
 + * Write the output window window[0..outcnt-1] and update crc and bytes_out.
 + * (Used for the decompressed data only.)
@@ -20555,6 +20603,7 @@ index 000000000..90d8e6c3e
 +	output_ptr += (ulg)outcnt;
 +	outcnt = 0;
 +}
++#endif /* CONFIG_KERNEL_GZIP */
 +
 +static void error(char *x)
 +{
@@ -20691,7 +20740,9 @@ index 000000000..90d8e6c3e
 +
 +	setup_normal_output_buffer();
 +
++#ifdef CONFIG_KERNEL_GZIP
 +	makecrc();
++#endif
 +
 +	__asm__ volatile ("move $vr,%0" : "=rm" (revision));
 +	if (revision < compile_rev) {
@@ -20704,7 +20755,22 @@ index 000000000..90d8e6c3e
 +	}
 +
 +	aputs("Uncompressing Linux...\n");
++#ifdef CONFIG_KERNEL_XZ
++	{
++		long used;
++
++		/*
++		 * The size of the compressed kernel is not known here, but the
++		 * end is marked in the data. head.S needs it afterwards.
++		 */
++		if (__decompress(inbuf, 0x1000000, NULL, NULL, output_data, 0,
++				 &used, error))
++			error("decompression failed");
++		inptr = used;
++	}
++#else
 +	gunzip();
++#endif
 +	aputs("Done. Now booting the kernel\n");
 +}
 diff --git a/arch/cris/boot/dts/Makefile b/arch/cris/boot/dts/Makefile
@@ -87593,3 +87659,18 @@ index 7274dfc65..b04ba052f 100644
  arch/csky/kernel/head.o
  arch/hexagon/kernel/head.o
  arch/loongarch/kernel/head.o
+diff --git a/scripts/xz_wrap.sh b/scripts/xz_wrap.sh
+index f19369687..40943d36f 100755
+--- a/scripts/xz_wrap.sh
++++ b/scripts/xz_wrap.sh
+@@ -67,6 +67,10 @@ case $SRCARCH in
+ 		fi
+ 		;;
+ 
++	cris)
++		ALIGN=2
++		;;
++
+ 	csky)
+ 		ALIGN=2
+ 		;;
