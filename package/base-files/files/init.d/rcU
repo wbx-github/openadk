@@ -1,0 +1,44 @@
+#!/bin/sh
+# Last step of the shutdown, started by init after rcK: stop everything that
+# is still running and unmount the filesystems. A filesystem which is still
+# busy, like the root filesystem, is remounted read-only.
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+
+# the NFS server in the kernel keeps the exported filesystems busy
+if [ -e /proc/fs/nfsd/threads ]; then
+	[ -x /usr/sbin/exportfs ] && exportfs -ua
+	echo 0 > /proc/fs/nfsd/threads
+	[ -x /usr/sbin/exportfs ] && exportfs -f
+fi
+
+# all processes except init and this shell
+echo "Stopping all processes ..."
+kill -TERM -1
+sleep 2
+kill -KILL -1
+sleep 1
+
+while read dev rest; do
+	case $dev in
+	/*) swapoff $dev ;;
+	esac
+done < /proc/swaps
+
+echo "Unmounting filesystems ..."
+sync
+# last mounted first, network filesystems can not be reached anymore
+dirs=
+while read dev dir type rest; do
+	[ "$dir" = / ] && continue
+	case $dev in
+	/dev/*|ubi*|mtd*) dirs="$dir $dirs" ;;
+	esac
+done < /proc/mounts
+for dir in $dirs; do
+	dir=$(printf '%b' "$dir")
+	umount "$dir" 2>/dev/null && continue
+	echo "$dir is busy"
+	mount -o remount,ro "$dir"
+done
+mount -o remount,ro /
+sync
