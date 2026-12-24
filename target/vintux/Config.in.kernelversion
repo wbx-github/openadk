@@ -6,7 +6,7 @@ prompt "Vintux Kernel version" if !ADK_TARGET_CHOOSE_ARCH
 depends on ADK_TARGET_OS_VINTUX
 
 config ADK_TARGET_VINTUX_KERNEL_VERSION_GIT
-	bool "6.18.70-vintux"
+	bool "6.18.71-vintux"
 
 endchoice
 
@@ -20,7 +20,7 @@ config ADK_TARGET_VINTUX_KERNEL_GIT_REPO
 config ADK_TARGET_VINTUX_KERNEL_GIT
 	string "git version"
 	depends on ADK_TARGET_VINTUX_KERNEL_VERSION_GIT
-	default "35e8095bf8b1bf0d3cbd85c9aefdf07de172c61d"
+	default "4c7cc757f31c8becd6f9ab6ef734a6c1409205e2"
 	help
 	  Commit id, tag or branch to use. Use a commit id for
 	  reproducible builds, a downloaded branch is not updated.
@@ -29,4 +29,4 @@ config ADK_TARGET_VINTUX_KERNEL_GIT
 config ADK_TARGET_VINTUX_KERNEL_GIT_VER
 	string
 	depends on ADK_TARGET_VINTUX_KERNEL_VERSION_GIT
-	default "6.18.70-vintux"
+	default "6.18.71-vintux"

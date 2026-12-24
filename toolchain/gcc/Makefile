@@ -73,7 +73,7 @@ GCC_CONFOPTS:=		--prefix=$(TOOLCHAIN_DIR)/usr \
 			--disable-nls \
 			--enable-obsolete
 
-ifeq ($(ADK_TARGET_OS_LINUX),y)
+ifneq ($(ADK_TARGET_OS_LINUX)$(ADK_TARGET_OS_VINTUX),)
 ifeq ($(ADK_TARGET_LIB_UCLIBC_NG),y)
 ifeq ($(ADK_TARGET_WITH_NPTL),y)
 GCC_FINAL_CONFOPTS:=	--enable-tls --enable-threads --enable-libatomic
