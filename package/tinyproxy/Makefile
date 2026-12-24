@@ -4,9 +4,9 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		tinyproxy
-PKG_VERSION:=		1.11.0
+PKG_VERSION:=		1.11.3
 PKG_RELEASE:=		1
-PKG_HASH:=		c1ec81cfc4c551d2c24e0227a5aeeaad8723bd9a39b61cd729e516b82eaa3f32
+PKG_HASH:=		f05644fdf1211ba13754a354bebed909b5b39371b12cce8563c46929a75bedf6
 PKG_DESCR:=		lightweight http and https proxy
 PKG_SECTION:=		net/proxy
 PKG_URL:=		https://tinyproxy.github.io
