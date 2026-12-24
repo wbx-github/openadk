@@ -40,6 +40,10 @@ CMAKE_FLAGS+=		-DCMAKE_INSTALL_RUNSTATEDIR="/var/run" \
 			-DDBUS_WITH_GLIB=OFF \
 			-DDBUS_DISABLE_ASSERT=ON
 
+# no atomic instructions, the gcc builtins need libatomic
+ifeq ($(ADK_TARGET_ARCH_UBICOM32),y)
+CMAKE_FLAGS+=		-DCMAKE_C_STANDARD_LIBRARIES="-latomic"
+endif
 
 libdbus-install:
 	${INSTALL_DIR} ${IDIR_LIBDBUS}/usr/lib
