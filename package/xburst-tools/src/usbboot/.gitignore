@@ -8,8 +8,6 @@
 /m4/
 /autom4te.cache/
 
-Makefile.in
-
 /Makefile
 /src/Makefile
 
