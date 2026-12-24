@@ -106,7 +106,6 @@ config ADK_TARGET_ROOTFS_PIVOTROOT
 	select BUSYBOX_SWAPOFF
 	select BUSYBOX_FEATURE_SWAPONOFF_LABEL
 	depends on ADK_TARGET_SYSTEM_WD_N900_CENTRAL
-	depends on ADK_TARGET_OS_LINUX
 	help
 	  Create a small read-only rescue system for the flash and an archive
 	  with the complete root filesystem for an USB disk.
