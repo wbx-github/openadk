@@ -7,6 +7,7 @@ csky
 h8300
 hppa
 ia64
+kvx
 loongarch
 m68k
 microblaze
