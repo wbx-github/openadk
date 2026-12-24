@@ -1,0 +1,97 @@
+kvx: remove the comp_incr/comp_decr combine patterns
+
+They turn "a - 1 < b" into "a <= b" and so on, which is wrong if a - 1 wraps.
+This is always a possibility in RTL, so the patterns can't be fixed.
+
+diff --git a/gcc/config/kvx/kvx.md b/gcc/config/kvx/kvx.md
+index 6d2ba8003..4f91d7907 100644
+--- a/gcc/config/kvx/kvx.md
++++ b/gcc/config/kvx/kvx.md
+@@ -989,87 +989,6 @@
+ [(set_attr "type" "bcu")]
+ )
+ 
+-(define_code_iterator gt_comp [gt gtu])
+-(define_code_iterator lt_comp [lt ltu])
+-(define_code_iterator ge_comp [ge geu])
+-(define_code_iterator le_comp [le leu])
+-
+-(define_insn_and_split "*comp_<code>_incr"
+-   [(set (match_operand:SI 0 "register_operand" "=r")
+-         (le_comp:SI (plus:SI (match_operand:SI 1 "register_operand" "r")
+-                              (const_int 1))
+-                     (match_operand:SI 2 "register_operand" "r")))
+-    (set (match_operand:SI 3 "register_operand" "=r")
+-         (plus:SI (match_dup 1) (const_int 1)))
+-   ]
+-   ""
+-   "comp_<code>_incr not spilt"
+-   ""
+-[(set (match_dup 0) (match_op_dup:SI 4 [(match_dup 1) (match_dup 2)]))
+- (set (match_dup 3) (plus:SI (match_dup 1) (const_int 1)))]
+-{
+-     operands[4] = gen_rtx_fmt_ee(kvx_strict_to_nonstrict_comparison_operator (<CODE>),
+-                                  SImode, operands[1], operands[2]);
+-}
+-)
+-
+-(define_insn_and_split "*comp_<code>_decr"
+-   [(set (match_operand:SI 0 "register_operand" "=r")
+-         (lt_comp:SI (plus:SI (match_operand:SI 1 "register_operand" "r")
+-                              (const_int -1))
+-                     (match_operand:SI 2 "register_operand" "r")))
+-    (set (match_operand:SI 3 "register_operand" "=r")
+-         (plus:SI (match_dup 1) (const_int -1)))
+-   ]
+-   ""
+-   "comp_<code>_decr not spilt"
+-   ""
+-[(set (match_dup 0) (match_op_dup:SI 4 [(match_dup 1) (match_dup 2)]))
+- (set (match_dup 3) (plus:SI (match_dup 1) (const_int -1)))]
+-{
+-     operands[4] = gen_rtx_fmt_ee(kvx_strict_to_nonstrict_comparison_operator (<CODE>),
+-                                  SImode, operands[1], operands[2]);
+-}
+-)
+-
+-(define_insn_and_split "*comp_<code>_decr"
+-   [(set (match_operand:SI 0 "register_operand" "=r")
+-         (ge_comp:SI (plus:SI (match_operand:SI 1 "register_operand" "r")
+-                              (const_int -1))
+-                     (match_operand:SI 2 "register_operand" "r")))
+-    (set (match_operand:SI 3 "register_operand" "=r")
+-         (plus:SI (match_dup 1) (const_int -1)))
+-   ]
+-   ""
+-   "comp_<code>_decr not split"
+-   ""
+-[(set (match_dup 0) (match_op_dup:SI 4 [(match_dup 1) (match_dup 2)]))
+- (set (match_dup 3) (plus:SI (match_dup 1) (const_int -1)))]
+-{
+-     operands[4] = gen_rtx_fmt_ee(kvx_strict_to_nonstrict_comparison_operator (<CODE>),
+-                                  SImode, operands[1], operands[2]);
+-}
+-)
+-
+-(define_insn_and_split "*comp_<code>_incr"
+-   [(set (match_operand:SI 0 "register_operand" "=r")
+-         (gt_comp:SI (plus:SI (match_operand:SI 1 "register_operand" "r")
+-                              (const_int 1))
+-                     (match_operand:SI 2 "register_operand" "r")))
+-    (set (match_operand:SI 3 "register_operand" "=r")
+-         (plus:SI (match_dup 1) (const_int 1)))
+-   ]
+-   ""
+-   "comp_<code>_incr not split"
+-   ""
+-[(set (match_dup 0) (match_op_dup:SI 4 [(match_dup 1) (match_dup 2)]))
+- (set (match_dup 3) (plus:SI (match_dup 1) (const_int 1)))]
+-{
+-     operands[4] = gen_rtx_fmt_ee(kvx_strict_to_nonstrict_comparison_operator (<CODE>),
+-                                  SImode, operands[1], operands[2]);
+-}
+-)
+-
+ (define_expand "prologue"
+   [(const_int 1)]
+   ""
