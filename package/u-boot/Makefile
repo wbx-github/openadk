@@ -4,15 +4,17 @@
 include $(ADK_TOPDIR)/rules.mk
 
 PKG_NAME:=		u-boot
-PKG_VERSION:=		2026.07
+PKG_VERSION:=		2026.10
 PKG_RELEASE:=		1
-PKG_HASH:=		5be3cddfd5e6ac023dbdc62b2a117231de2c180dcc598f3788e5b482c21fa28c
+PKG_HASH:=		3f856da3cbbc93af51ff95fde18588a348b4a26723b01d9841e999d988481015
 PKG_DESCR:=		portable bootloader
 PKG_SECTION:=		base/boot
 HOST_BUILDDEP:=		dtc-host swig-host python3-host python3-setuptools-host
 PKG_BUILDDEP:=		python3-host python3-setuptools-host python3-pyelftools-host swig-host u-boot-host
 PKG_URL:=		https://u-boot-project.org/
 PKG_SITES:=		https://git.u-boot-project.org/u-boot/u-boot/-/archive/v$(PKG_VERSION)/
+
+PKG_BUILDDEP_STARFIVE_VISIONFIVE2:=	opensbi
 
 DISTFILES:=		$(PKG_NAME)-v$(PKG_VERSION).tar.bz2
 WRKDIST=		$(WRKDIR)/$(PKG_NAME)-v$(PKG_VERSION)
