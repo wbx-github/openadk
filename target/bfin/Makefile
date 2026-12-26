@@ -7,6 +7,8 @@ include $(ADK_TOPDIR)/mk/image.mk
 
 ifeq ($(ADK_TARGET_KERNEL_IMAGE_GZ),y)
 KERNEL:=$(LINUX_DIR)/arch/blackfin/boot/vmlinux.bin.gz
+else ifeq ($(ADK_TARGET_KERNEL_VMLINUX_BIN),y)
+KERNEL:=$(LINUX_DIR)/arch/blackfin/boot/vmlinux.bin
 else
 KERNEL:=$(LINUX_DIR)/$(ADK_TARGET_KERNEL)
 endif
