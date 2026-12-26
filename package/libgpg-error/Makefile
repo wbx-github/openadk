@@ -29,6 +29,9 @@ endif
 ifeq ($(ADK_TARGET_ARCH_M68K),y)
 LIBGPG_PREFIX:=		m68k-unknown-linux-gnu
 endif
+ifeq ($(ADK_TARGET_ARCH_MICROBLAZE),y)
+LIBGPG_PREFIX:=		microblaze-unknown-linux-gnu
+endif
 ifeq ($(ADK_TARGET_ARCH_MIPS),y)
 LIBGPG_PREFIX:=		mips-unknown-linux-gnu
 endif
