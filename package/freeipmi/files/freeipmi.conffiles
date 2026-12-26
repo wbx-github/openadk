@@ -1,0 +1,7 @@
+/etc/freeipmi/freeipmi.conf
+/etc/freeipmi/freeipmi_interpret_sel.conf
+/etc/freeipmi/freeipmi_interpret_sensor.conf
+/etc/freeipmi/ipmidetect.conf
+/etc/freeipmi/ipmidetectd.conf
+/etc/freeipmi/ipmiseld.conf
+/etc/freeipmi/libipmiconsole.conf
